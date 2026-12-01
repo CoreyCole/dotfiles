@@ -17,6 +17,7 @@ Omarchy Quattro configures Hyprland in Lua. User files load after Omarchy defaul
 ```
 
 **Restart/Refresh:**
+
 - Hyprland auto-reloads Lua on save; force with `hyprctl reload` and check `hyprctl configerrors`
 - `omarchy refresh hyprland` - Reset Lua config files to defaults
 - `omarchy restart hyprsunset` / `omarchy refresh hyprsunset` for night light
@@ -33,6 +34,7 @@ One Quickshell process replaced Waybar, Walker, Mako, SwayOSD, hyprlock, and hyp
 ```
 
 **Commands:**
+
 - `omarchy bar ...` - Position, transparency, widget layout
 - `omarchy toggle bar` - Show/hide
 - `omarchy restart shell` / `omarchy refresh shell`
@@ -48,6 +50,7 @@ Do not track or symlink `~/.config/waybar` or `~/.config/walker`.
 ```
 
 **Restart:**
+
 - `omarchy-restart-terminal`
 
 ### Default Applications (UWSM)
@@ -56,12 +59,14 @@ Do not track or symlink `~/.config/waybar` or `~/.config/walker`.
 ~/.config/uwsm/default       # Default terminal, editor, browser + env vars
 ```
 
-Sets the environment variables that Omarchy reads to determine which apps to launch. Changes require a restart. Key variables:
+Sets environment variables that Omarchy reads to determine which apps to launch. Changes require a restart. Key variables:
+
 - `TERMINAL` - Terminal emulator (default: `xdg-terminal-exec`)
-- `EDITOR` - Text editor (default: `nvim`)
-- `BROWSER` - Web browser (default: `zen-browser`)
+- `EDITOR` - Text editor (packaged default: `omarchy-launch-editor --inline`; this machine overrides `nvim`)
 - `OMARCHY_SCREENSHOT_DIR` - Custom screenshot directory
 - `OMARCHY_SCREENRECORD_DIR` - Custom screenrecord directory
+
+Do not export `BROWSER` here. After the Quattro-era link-routing change, a session-wide `BROWSER` makes `xdg-settings` refuse to change the default browser. The packaged file says this explicitly. The default browser is a desktop id in `~/.config/mimeapps.list`, set with `omarchy-default-browser`. See [`default-browser.md`](default-browser.md).
 
 ### Default Terminal (xdg-terminal-exec)
 
@@ -70,6 +75,7 @@ Sets the environment variables that Omarchy reads to determine which apps to lau
 ```
 
 List `.desktop` entry IDs one per line in order of preference. The first installed terminal wins. Example:
+
 ```
 org.wezfurlong.wezterm.desktop
 ```

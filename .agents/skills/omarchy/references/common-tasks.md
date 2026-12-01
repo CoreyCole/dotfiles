@@ -14,6 +14,7 @@ omarchy-theme-install <url>     # Install from git repo
 ### Keybindings
 
 Edit `~/.config/hypr/bindings.lua`. Format:
+
 ```lua
 o.bind("SUPER + SHIFT + R", "SSH", "alacritty -e ssh your-server")
 ```
@@ -23,6 +24,7 @@ View current bindings: `omarchy menu keybindings --print`
 ### Display/Monitors
 
 Edit `~/.config/hypr/monitors.lua`. Format:
+
 ```lua
 hl.monitor({ output = "eDP-1", mode = "1920x1080@60", position = "0x0", scale = 1 })
 ```
@@ -44,6 +46,15 @@ omarchy-lock-screen             # Lock screen
 omarchy-cmd-shutdown            # Shutdown
 omarchy-cmd-reboot              # Reboot
 ```
+
+### Default browser
+
+```bash
+omarchy-default-browser          # print the current browser: zen, chromium, chrome, ...
+omarchy-default-browser zen      # set Zen. Needs a `zen-browser` command on PATH
+```
+
+Hyprland links go through `omarchy-browser.desktop`, then to the browser named above. `xdg-settings` under Hyprland printing `omarchy-browser.desktop` is the router, not a switch to Chrome. Details: [`default-browser.md`](default-browser.md).
 
 ### Fonts
 

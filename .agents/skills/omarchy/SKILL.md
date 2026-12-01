@@ -98,6 +98,7 @@ cat $(which omarchy-theme-set)
 See `references/` for detailed documentation:
 
 - [`references/config-locations.md`](references/config-locations.md) — Config file paths for Hyprland Lua, omarchy-shell, terminals, UWSM, etc.
+- [`references/default-browser.md`](references/default-browser.md) — Set Zen (or another browser) as default after an upgrade; do not export session-wide `BROWSER`
 - [`references/safe-editing.md`](references/safe-editing.md) — Backup, edit, restart workflow for modifying configs
 - [`references/common-tasks.md`](references/common-tasks.md) — Themes, keybindings, monitors, screenshots, fonts, troubleshooting
 - [`references/manual-index.md`](references/manual-index.md) — Omarchy manual topic index (fetch from `https://learn.omacom.io` before answering "how do I" questions)
