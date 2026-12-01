@@ -39,7 +39,9 @@ Omarchy menu: Install > AUR, then type `antigravity-ide`. On this machine the me
 
 `omarchy-update` already runs `omarchy-update-aur-pkgs` (`yay -Sua`) after the system upgrade. A foreign package such as `grok-bot-bin` is enough for that step to run. See [Updates](https://learn.omacom.io/2/the-omarchy-manual/68/updates).
 
-The AUR can lag Google. On 2026-11-23 the package was 2.7.0-1, flagged out of date on 2026-11-21, while the Downloads tarball was `ideVersion` 2.8.0. Installing the package then is a downgrade until the maintainer bumps it. The tarball's `updateUrl` is `https://example.com`, so the unpacked tree will not update itself.
+The AUR can lag Google, and it can also lead Omarchy's mirror. On 2026-12-01 the AUR package was 2.8.0-1 and depended on `openssl-3`, which Arch core had just published and `stable-mirror.omarchy.org` did not have yet. `yay -Sua` then aborts the whole `omarchy update`. Leave 2.7.0-1 installed and hold the package. Do not satisfy `openssl-3` from a raw Arch mirror. See [update-aur-openssl.md](update-aur-openssl.md).
+
+The tarball's `updateUrl` is `https://example.com`, so the unpacked tree will not update itself.
 
 ## Portable Electron tree
 

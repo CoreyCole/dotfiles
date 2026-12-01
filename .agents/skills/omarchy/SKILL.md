@@ -106,7 +106,8 @@ See `references/` for detailed documentation:
 - [`references/monitors.md`](references/monitors.md) — desc:-based monitor matching for robust multi-monitor/DisplayLink setups
 - [`references/screensharing.md`](references/screensharing.md) — Firefox/Chromium screen-share permission errors, missing ScreenCast interface, portal environment diagnosis, and confirmed restart repair
 - [`references/dev-env-zsh.md`](references/dev-env-zsh.md) — mise is the node version manager; zsh users must add `eval "$(mise activate zsh)"` for `npm install -g` binaries to be on PATH
-- [`references/mise-go.md`](references/mise-go.md) — Chestnut Go toolchain via global mise; do not use `omarchy-install-dev-env go` (that is go@latest / 1.27)
+- [`references/mise-go.md`](references/mise-go.md) — Chestnut Go is Nix `pkgs-go.go_1_27`; do not use `omarchy-install-dev-env go` (`go@latest`). A missing global `go` only breaks `mise up` of `go:` tools.
+- [`references/update-aur-openssl.md`](references/update-aur-openssl.md) — `omarchy update` abort when an AUR package needs `openssl-3` before the Omarchy stable mirror has it
 - [`references/tmp-fill.md`](references/tmp-fill.md) — Host `/tmp` tmpfs filling from leaked `go-build` dirs; 10-day ageing vs atime
 - [`references/fcitx5.md`](references/fcitx5.md) — fcitx5 input method config, keybinding format gotchas, and restart requirements
 - [`references/compose-key.md`](references/compose-key.md) — Compose key setup for typing accented and special characters
@@ -114,7 +115,7 @@ See `references/` for detailed documentation:
 - [`references/bluetooth-qc-findings-2026-09-17.md`](references/bluetooth-qc-findings-2026-09-17.md) — Bose QC PipeWire graph snapshot; resume after kernel 7.2.3 reboot before WirePlumber edits
 - [`references/rcmd-hyprland.md`](references/rcmd-hyprland.md) — rcmd-style application activation across Hyprland workspaces and monitors
 - [`references/quattro-migration.md`](references/quattro-migration.md) — guarded Omarchy 3 to Quattro migration for symlinked dotfiles and unconfigured Snapper
-- [`references/app-launcher-entries.md`](references/app-launcher-entries.md) — XDG desktop entries for the Apps overlay, including a portable Electron tarball such as Antigravity IDE
+- [`references/app-launcher-entries.md`](references/app-launcher-entries.md) — XDG desktop entries for the Apps overlay, including Antigravity IDE and the `openssl-3` hold
 
 ## Related Skills
 
