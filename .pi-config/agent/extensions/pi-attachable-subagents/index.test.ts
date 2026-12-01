@@ -919,6 +919,51 @@ test("L7 each result ping and error wakes the parent once", () => {
   assert.deepEqual(wakes, ["result", "ping", "error"]);
 });
 
+test("a pane Herdr already closed still leaves the active list", () => {
+  type Running = Parameters<typeof __test__.removeActiveRun>[1];
+  const active = new Map<string, Running>();
+  const running = { id: "child", surface: "w48:pWK" } as Running;
+  active.set("child", running);
+  __test__.removeActiveRun(active, running, () => {
+    throw new Error(
+      '{"error":{"code":"pane_not_found","message":"pane w48:pWK not found"}}',
+    );
+  });
+  assert.equal(active.has("child"), false);
+  assert.equal(
+    __test__.paneAlreadyClosed(new Error("pane w48:pWK not found")),
+    true,
+  );
+  assert.equal(__test__.paneAlreadyClosed(new Error("close failed")), false);
+});
+
+test("only the watcher aborted by /new skips pane cleanup", () => {
+  const oldWatch = new AbortController();
+  const currentWatch = new AbortController();
+  const running = {
+    handoffDetached: true,
+    activeWatchSignal: currentWatch.signal,
+  };
+  assert.equal(
+    __test__.staleHandoffWatch(running as never, oldWatch.signal),
+    true,
+  );
+  assert.equal(
+    __test__.staleHandoffWatch(running as never, currentWatch.signal),
+    false,
+  );
+  assert.equal(
+    __test__.staleHandoffWatch(
+      {
+        handoffDetached: false,
+        activeWatchSignal: currentWatch.signal,
+      } as never,
+      oldWatch.signal,
+    ),
+    false,
+  );
+});
+
 test("close failures retain active ownership until a later reap succeeds", () => {
   type Running = Parameters<typeof __test__.removeActiveRun>[1];
   const active = new Map<string, Running>();

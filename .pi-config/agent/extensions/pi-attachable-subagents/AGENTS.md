@@ -37,4 +37,8 @@ Use the terminal id to find the pane after a move.
 
 `/new` keeps each pane that is still open. It also keeps the child catalog. It does not open a pane that already closed. A quit or a restart closes the panes that remain. A later resume of the old session does not own those children.
 
+The watcher that `/new` aborts must not close a pane. The watcher started after `/new` owns that pane. When that child stops, remove it from the active list even if Herdr already closed the pane. A later steer resumes the durable session. It does not call `pane get` on the closed pane.
+
 Pane checks and session tails must not block the terminal. Do not call `readScreen` or read a whole child session file from a render, a status tick, or a watcher tick. Use the cached async pane probe and the byte-offset tail.
+
+Herdr writes a missing-pane error to stderr. Capture that stderr. If it reaches the manager terminal, the widget rows scroll into history and look like duplicate children.

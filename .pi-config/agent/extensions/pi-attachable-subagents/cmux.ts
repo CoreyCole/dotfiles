@@ -1062,13 +1062,41 @@ export function destroyTmuxHiddenOwner(
 
 export type HerdrCommand = (args: string[]) => string;
 
-const runHerdr: HerdrCommand = (args) =>
-  execFileSync(process.env.HERDR_BIN_PATH || "herdr", args, {
-    encoding: "utf8",
-  });
+function herdrBin(): string {
+  return process.env.HERDR_BIN_PATH || "herdr";
+}
+
+// Herdr writes command errors to stderr. Inheriting that stderr paints the
+// JSON into the manager terminal and scrolls the widget into history.
+const herdrStdio = ["ignore", "pipe", "pipe"] as const;
+
+const runHerdr: HerdrCommand = (args) => {
+  try {
+    return execFileSync(herdrBin(), args, {
+      encoding: "utf8",
+      stdio: herdrStdio,
+    });
+  } catch (error) {
+    const failed = error as { stdout?: string; stderr?: string };
+    const detail = `${failed.stderr ?? ""}\n${failed.stdout ?? ""}`.trim();
+    if (detail) throw new Error(detail);
+    throw error;
+  }
+};
+
+export const __herdrStdioTest__ = {
+  run(args: string[]): string {
+    return runHerdr(args);
+  },
+};
 
 function herdrResult(args: string[], execute: HerdrCommand = runHerdr): any {
-  const raw = execute(args).trim();
+  let raw: string;
+  try {
+    raw = execute(args).trim();
+  } catch (error) {
+    raw = error instanceof Error ? error.message.trim() : String(error);
+  }
   let payload: any;
   try {
     payload = JSON.parse(raw);
@@ -1826,18 +1854,8 @@ export function sendCommand(surface: string, command: string): void {
 
   if (backend === "herdr") {
     const paneId = herdrTarget(surface);
-    execFileSync(process.env.HERDR_BIN_PATH || "herdr", [
-      "pane",
-      "send-text",
-      paneId,
-      command,
-    ]);
-    execFileSync(process.env.HERDR_BIN_PATH || "herdr", [
-      "pane",
-      "send-keys",
-      paneId,
-      "enter",
-    ]);
+    runHerdr(["pane", "send-text", paneId, command]);
+    runHerdr(["pane", "send-keys", paneId, "enter"]);
     return;
   }
 
@@ -1903,18 +1921,8 @@ export function sendPrompt(surface: string, message: string): void {
   }
   if (backend === "herdr") {
     const paneId = herdrTarget(surface);
-    execFileSync(process.env.HERDR_BIN_PATH || "herdr", [
-      "pane",
-      "send-text",
-      paneId,
-      message,
-    ]);
-    execFileSync(process.env.HERDR_BIN_PATH || "herdr", [
-      "pane",
-      "send-keys",
-      paneId,
-      "enter",
-    ]);
+    runHerdr(["pane", "send-text", paneId, message]);
+    runHerdr(["pane", "send-keys", paneId, "enter"]);
     return;
   }
   if (message.includes("\n"))
@@ -1953,12 +1961,7 @@ export function sendEscape(surface: string): void {
   }
 
   if (backend === "herdr") {
-    execFileSync(process.env.HERDR_BIN_PATH || "herdr", [
-      "pane",
-      "send-keys",
-      herdrTarget(surface),
-      "esc",
-    ]);
+    runHerdr(["pane", "send-keys", herdrTarget(surface), "esc"]);
     return;
   }
 
@@ -2037,19 +2040,15 @@ export function readScreen(surface: string, lines = 50): string {
   }
 
   if (backend === "herdr") {
-    return execFileSync(
-      process.env.HERDR_BIN_PATH || "herdr",
-      [
-        "pane",
-        "read",
-        herdrTarget(surface),
-        "--source",
-        "recent",
-        "--lines",
-        String(lines),
-      ],
-      { encoding: "utf8" },
-    );
+    return runHerdr([
+      "pane",
+      "read",
+      herdrTarget(surface),
+      "--source",
+      "recent",
+      "--lines",
+      String(lines),
+    ]);
   }
 
   if (backend === "tmux") {
@@ -2103,7 +2102,7 @@ export async function readScreenAsync(
 
   if (backend === "herdr") {
     const { stdout } = await execFileAsync(
-      process.env.HERDR_BIN_PATH || "herdr",
+      herdrBin(),
       [
         "pane",
         "read",
@@ -2113,7 +2112,7 @@ export async function readScreenAsync(
         "--lines",
         String(lines),
       ],
-      { encoding: "utf8" },
+      { encoding: "utf8", stdio: herdrStdio },
     );
     return stdout;
   }

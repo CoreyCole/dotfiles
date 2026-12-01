@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
+  __herdrStdioTest__,
   attachHerdrPane,
   attachTmuxPane,
   createHerdrSurface,
@@ -874,4 +878,43 @@ test("herdr wins over leftover TMUX when HERDR_ENV is set", () => {
     if (previous.cmux == null) delete process.env.CMUX_SOCKET_PATH;
     else process.env.CMUX_SOCKET_PATH = previous.cmux;
   }
+});
+
+test("herdr pane errors stay off the manager terminal", () => {
+  const dir = mkdtempSync(join(tmpdir(), "herdr-stdio-"));
+  const fake = join(dir, "herdr");
+  writeFileSync(
+    fake,
+    '#!/bin/sh\necho \'{"error":{"code":"pane_not_found","message":"pane w48:pWK not found"},"id":"cli:pane:get"}\' >&2\nexit 1\n',
+  );
+  chmodSync(fake, 0o755);
+  const previous = process.env.HERDR_BIN_PATH;
+  process.env.HERDR_BIN_PATH = fake;
+  try {
+    assert.throws(
+      () => __herdrStdioTest__.run(["pane", "get", "w48:pWK"]),
+      /pane w48:pWK not found/,
+    );
+  } finally {
+    if (previous == null) delete process.env.HERDR_BIN_PATH;
+    else process.env.HERDR_BIN_PATH = previous;
+  }
+
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--experimental-strip-types",
+      "--input-type=module",
+      "-e",
+      `import { __herdrStdioTest__ } from ${JSON.stringify(join(import.meta.dirname, "cmux.ts"))}; process.env.HERDR_BIN_PATH = ${JSON.stringify(fake)}; try { __herdrStdioTest__.run(["pane", "get", "w48:pWK"]); } catch {}
+`,
+    ],
+    {
+      encoding: "utf8",
+      env: { ...process.env, NODE_NO_WARNINGS: "1" },
+    },
+  );
+  assert.equal(child.status, 0);
+  assert.equal(child.stderr, "");
+  assert.equal(child.stdout, "");
 });

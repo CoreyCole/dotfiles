@@ -1095,12 +1095,32 @@ async function runLaunchLifecycle(params: {
   }
 }
 
+function paneAlreadyClosed(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.includes("pane_not_found") || /pane .+ not found/.test(text);
+}
+
+/** The watcher aborted by /new. The replacement watcher owns the pane. */
+function staleHandoffWatch(
+  running: RunningSubagent,
+  signal: AbortSignal,
+): boolean {
+  return (
+    running.handoffDetached === true && signal !== running.activeWatchSignal
+  );
+}
+
 function removeActiveRun(
   activeRuns: Map<string, RunningSubagent>,
   running: RunningSubagent,
   close: (surface: string) => void = closeSurface,
 ): void {
-  close(running.surface);
+  try {
+    close(running.surface);
+  } catch (error) {
+    // The process already exited and Herdr closed the pane. Drop the run.
+    if (!paneAlreadyClosed(error)) throw error;
+  }
   if (activeRuns.get(running.id) === running) activeRuns.delete(running.id);
 }
 
@@ -3029,6 +3049,8 @@ export const __test__ = {
   registerLaunchedDelivery,
   runLaunchLifecycle,
   formatLaunchFailure,
+  paneAlreadyClosed,
+  staleHandoffWatch,
   removeActiveRun,
   stopActiveRun,
   shutdownLifecycle,
@@ -3408,7 +3430,7 @@ async function watchSubagent(
     );
 
     if (result.reason === "pane-gone") {
-      if (running.handoffDetached && signal !== running.activeWatchSignal) {
+      if (staleHandoffWatch(running, signal)) {
         return {
           name,
           task,
@@ -3467,7 +3489,7 @@ async function watchSubagent(
       ping: result.ping,
       ...(result.errorMessage ? { errorMessage: result.errorMessage } : {}),
     };
-    if (running.handoffDetached) return completed;
+    if (staleHandoffWatch(running, signal)) return completed;
 
     if (running.deliveryId)
       delegatorLiveness.markPendingDelivery(running.deliveryId);
@@ -3476,7 +3498,7 @@ async function watchSubagent(
 
     return completed;
   } catch (err: any) {
-    if (running.handoffDetached) {
+    if (staleHandoffWatch(running, signal)) {
       return {
         name,
         task,
@@ -4193,9 +4215,16 @@ export default function subagentsExtension(
           );
         return { running: decision.running, contextWarning };
       } catch (error) {
-        return {
-          error: error instanceof Error ? error.message : String(error),
-        };
+        if (!paneAlreadyClosed(error)) {
+          return {
+            error: error instanceof Error ? error.message : String(error),
+          };
+        }
+        // /new left this run active after the process exited. Resume the session.
+        decision.running.shutdownCancelled = true;
+        decision.running.abortController?.abort();
+        if (runningSubagents.get(decision.running.id) === decision.running)
+          runningSubagents.delete(decision.running.id);
       }
     }
     if (decision.kind === "starting") {
