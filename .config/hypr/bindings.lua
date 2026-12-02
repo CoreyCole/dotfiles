@@ -29,13 +29,13 @@ local games = {
 
 -- o.bind does not return a handle; hl.bind lets game mode disable these bindings.
 local desktop_bindings = {
-	hl.bind("ALT + X", hl.dsp.exec_cmd("~/.config/hypr/scripts/rcmd-focus.sh X '^com\\.mitchellh\\.ghostty$'"), {
-		description = "Raise terminal windows",
+	hl.bind("ALT + X", hl.dsp.exec_cmd("~/.config/hypr/scripts/rcmd-focus.sh X '^grok-bot$'"), {
+		description = "Raise Grok Bot windows",
 	}),
 	hl.bind(
 		"ALT + SHIFT + X",
-		hl.dsp.exec_cmd("~/.config/hypr/scripts/rcmd-focus.sh --cycle-window X '^com\\.mitchellh\\.ghostty$'"),
-		{ description = "Cycle terminal windows" }
+		hl.dsp.exec_cmd("~/.config/hypr/scripts/rcmd-focus.sh --cycle-window X '^grok-bot$'"),
+		{ description = "Cycle Grok Bot windows" }
 	),
 	hl.bind("ALT + Z", hl.dsp.exec_cmd("~/.config/hypr/scripts/rcmd-focus.sh Z '^zen$'"), {
 		description = "Raise Zen windows",
