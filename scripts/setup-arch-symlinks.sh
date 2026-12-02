@@ -75,7 +75,7 @@ link "$REPO_DIR/.pi-config" "$HOME/.pi"
 
 # Whole-directory XDG configurations that contain no generated state.
 # Fastfetch, Waybar, and Walker are no longer managed here after the Quattro migration.
-for config in alacritty bat ghostty hypr kitty lazygit usql uwsm; do
+for config in alacritty bat ghostty hypr kitty lazygit rex usql uwsm; do
     link "$REPO_DIR/.config/$config" "$HOME/.config/$config"
 done
 
