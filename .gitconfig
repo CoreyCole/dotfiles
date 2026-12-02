@@ -10,7 +10,7 @@
   insteadOf = https://github.com/
 
 [commit]
-  gpgsign = true
+  gpgsign = false
 
 [core]
   autocrlf = false
@@ -36,7 +36,7 @@
   minus-emph-style = syntax "#300000"
 
 [tag]
-  gpgSign = true
+  gpgSign = false
 
 [push]
   autoSetupRemote = true
