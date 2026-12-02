@@ -98,7 +98,7 @@ update_game_mode(hl.get_active_window())
 -- o.bind("SUPER + H", nil, "voxtype record toggle")
 -- o.bind("SUPER + PERIOD", nil, "omarchy-shell shell toggle omarchy.emojis")
 
--- 1-3 are the vertical monitor, 4-6 the LG, 7-0 the TV. Not 1-5 on every screen.
+-- 1-3 are the vertical Dell on the left, 4-6 the middle LG, 7-9 the TV on the right.
 local workspace_groups = {
 	{
 		monitors = { "desc:Dell Inc. DELL U2717D", "desc:Seanix Technology Inc NX-EDG27  NIX27F17" },
@@ -113,7 +113,7 @@ local workspace_groups = {
 	{
 		monitors = { "desc:LG Electronics LG TV" },
 		first = 7,
-		last = 10,
+		last = 9,
 	},
 }
 
@@ -188,10 +188,10 @@ end
 _G.focus_assigned_workspace = focus_assigned_workspace
 _G.move_to_assigned_workspace = move_to_assigned_workspace
 
-for number = 1, 10 do
+for number = 1, 9 do
 	local key = "code:" .. tostring(number + 9)
 	local n = number
-	local label = n == 10 and "0" or tostring(n)
+	local label = tostring(n)
 	o.rebind("SUPER + " .. key, "Switch to workspace " .. label, function()
 		focus_assigned_workspace(n)
 	end)
@@ -203,7 +203,12 @@ for number = 1, 10 do
 	end)
 end
 
--- Tab and scroll walk the focused monitor's own 1-10. Stop at the strip edge
+-- 0 is not on this strip. Leave it unbound so it cannot open a tenth workspace.
+hl.unbind("SUPER + code:19")
+hl.unbind("SUPER + SHIFT + code:19")
+hl.unbind("SUPER + SHIFT + ALT + code:19")
+
+-- Tab and scroll walk the focused monitor's own strip. Stop at the strip edge
 -- so they cannot open a fourth workspace on the left or the right.
 local function cycle_assigned(delta)
 	local monitor = hl.get_active_monitor()
@@ -271,7 +276,7 @@ local function settle_monitor(monitor)
 	o.workspaces.focus(allowed_count(group), monitor.name)()
 end
 
--- 1-3 stay on the vertical monitor, 4-6 on the LG, 7-10 on the TV.
+-- 1-3 stay on the vertical Dell, 4-6 on the middle LG, 7-9 on the TV.
 -- A window that lands past that screen's slots moves to the last allowed slot.
 local function confine_window(window)
 	if confining or not window or not window.workspace then
@@ -288,13 +293,11 @@ local function confine_window(window)
 		return
 	end
 
-	local target_monitor, target_slot
-	if id <= 10 then
-		target_monitor, target_slot = assigned_target(id)
-	end
-
+	-- Workspace ids are per-monitor blocks, not the Super+number strip.
+	-- Id 1 is the middle LG's first slot, which is labeled 4, not key 1.
 	local group = group_for_monitor(monitor)
-	if not target_monitor and group and slot_of(id) > allowed_count(group) then
+	local target_monitor, target_slot
+	if group and slot_of(id) > allowed_count(group) then
 		target_monitor = monitor
 		target_slot = allowed_count(group)
 	end

@@ -11,9 +11,8 @@ BarWidget {
   moduleName: "omarchy.workspaces"
 
   // Every monitor has workspaces 1-10 of its own, which Hyprland numbers in a
-  // block of ten per monitor: 1-10, 11-20, and so on (see
-  // default/hypr/monitor-workspaces.lua). Each bar shows its own monitor's block,
-  // numbered 1-10, and the one that monitor shows, whichever monitor has focus.
+  // block of ten per monitor. This bar shows only the numbers assigned to that
+  // screen: Dell 1-3, middle LG 4-6, TV 7-9.
   readonly property int slots: 10
 
   readonly property var monitor: {
@@ -42,13 +41,35 @@ BarWidget {
     root.identities = names
   }
 
+  // Current Omarchy writes monitors/workspaces. Older builds wrote monitor-workspaces.
+  readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy"
+  property bool sawWorkspaceState: false
+
+  function applyBlocks(text) {
+    if (!text || String(text).trim().length === 0) return
+    root.sawWorkspaceState = true
+    root.readBlocks(text)
+  }
+
   FileView {
-    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/monitor-workspaces"
+    id: workspaceState
+    path: root.stateDir + "/monitors/workspaces"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
-    onLoaded: root.readBlocks(text())
-    onLoadFailed: root.readBlocks("")
+    onLoaded: root.applyBlocks(text())
+    onLoadFailed: legacyWorkspaceState.reload()
+  }
+
+  FileView {
+    id: legacyWorkspaceState
+    path: root.stateDir + "/monitor-workspaces"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      if (!root.sawWorkspaceState) root.applyBlocks(text())
+    }
   }
 
   function blockOf(id) {
@@ -87,7 +108,7 @@ BarWidget {
     if (mark !== -1) identity = identity.slice(0, mark)
     if (identity.indexOf("DELL U2717D") !== -1 || identity.indexOf("NX-EDG27") !== -1) return [1, 3]
     if (identity.indexOf("32GK650G") !== -1 || identity.indexOf("LG HDR 4K") !== -1) return [4, 6]
-    if (identity.indexOf("LG TV") !== -1) return [7, 10]
+    if (identity.indexOf("LG TV") !== -1) return [7, 9]
     return [1, 5]
   }
 

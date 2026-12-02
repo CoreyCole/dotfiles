@@ -52,3 +52,4 @@ pi-crash.log
 .claude/.cred*
 .pi-config/agent/extensions/herdr-agent-state.ts
 .pi-config/agent/crashes.json
+.pi-config/grok-cli/

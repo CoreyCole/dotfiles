@@ -117,6 +117,10 @@ See `references/` for detailed documentation:
 - [`references/rcmd-hyprland.md`](references/rcmd-hyprland.md) — rcmd-style application activation across Hyprland workspaces and monitors
 - [`references/quattro-migration.md`](references/quattro-migration.md) — guarded Omarchy 3 to Quattro migration for symlinked dotfiles and unconfigured Snapper
 - [`references/app-launcher-entries.md`](references/app-launcher-entries.md) — XDG desktop entries for the Apps overlay, including Antigravity IDE and the `openssl-3` hold
+- [`references/agent-skills-link.md`](references/agent-skills-link.md) — `omarchy-agent-skills-link` fails when a harness skills path is itself a symlink
+- [`references/appimage.md`](references/appimage.md) — AppImage install path; Omarchy has no AppImage installer
+- [`references/aur-app-updates.md`](references/aur-app-updates.md) — AUR apps are not upgraded by `pacman -Syu`; Grok Bot should come from the Omarchy repo
+- [`references/notifications.md`](references/notifications.md) — Quattro toasts come from `omarchy-shell`, not mako
 
 ## Related Skills
 
