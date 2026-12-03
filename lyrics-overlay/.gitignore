@@ -1,0 +1,3 @@
+# Never commit a real per-bot webhook profile or a DeepL key.
+*.env
+!learn-spanish.env.example

@@ -1,0 +1,7 @@
+{
+  "name": "io.github.mainstreamos.firefox_mpris_hyprland",
+  "description": "MPRIS for Hyprland — native messaging host bridging Firefox MediaSession to D-Bus",
+  "path": "__HOME__/.local/bin/mpris-hyprland-host",
+  "type": "stdio",
+  "allowed_extensions": ["firefox-mpris-hyprland@MainstreamOS"]
+}
