@@ -1,5 +1,6 @@
 .DS_Store
 .zcompdump*
+.claude/settings.json
 .claude/data
 .claude/debug
 .claude/file-history
