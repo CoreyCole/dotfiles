@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Push one webhook POST per settle for every rex terminal block on this machine.
+
+Reads `rex events --all --json`. Session label `slug` (one session per bot; each task is a window labeled with the task) or legacy `slug/task` -> ~/.config/grok-bot/pi-webhooks/<slug>.env
+(PI_SETTLED_WEBHOOK_URL, PI_SETTLED_WEBHOOK_KEY, optional PI_SETTLED_WEBHOOK_AUTH). Labels with no profile are skipped.
+Triggers: terminal.program_status_changed into idle|done (settled), blocked (question), error (error); terminal.child_exited.
+Dedupe: only on state transitions per (block, record id), 0.6s debounce per block (a later `working` cancels the pending post).
+Never prints the URL, key, or header. Logs: slug, status, HTTP code only.
+Env: REX_SERVER (socket), REX_WATCH_PROFILE_DIR, REX_WATCH_ALLOW_INSECURE=1 (http to 127.0.0.1 only, tests), REX_WATCH_DEBOUNCE.
+"""
+import json, os, re, subprocess, sys, threading, time, uuid, queue, socket, datetime, urllib.request, urllib.error
+
+HOME = os.path.expanduser("~")
+PROFILE_DIR = os.environ.get("REX_WATCH_PROFILE_DIR", os.path.join(HOME, ".config/grok-bot/pi-webhooks"))
+DEBOUNCE = float(os.environ.get("REX_WATCH_DEBOUNCE", "0.6"))
+ALLOW_INSECURE = os.environ.get("REX_WATCH_ALLOW_INSECURE") == "1"
+REX = os.environ.get("REX_BIN") or ("/home/box/.local/bin/rex" if os.path.exists("/home/box/.local/bin/rex") else "rex")
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+HOST = socket.gethostname().split(".")[0]
+SETTLE = {"idle": "settled", "done": "settled", "blocked": "question", "error": "error"}
+
+def log(*a):
+    print(datetime.datetime.now().strftime("%H:%M:%S"), *a, flush=True)
+
+def rex(*args, timeout=6):
+    env = dict(os.environ); env["REX_AUTOSTART"] = "0"
+    return subprocess.run([REX, "--autostart=false", *args], capture_output=True, text=True, timeout=timeout, env=env)
+
+def load_profile(slug):
+    if not SLUG_RE.match(slug): return None
+    p = os.path.join(PROFILE_DIR, slug + ".env")
+    try:
+        vals = {}
+        for line in open(p):
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line: continue
+            k, v = line.split("=", 1)
+            v = v.strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"": v = v[1:-1]
+            vals[k.strip()] = v
+        url = vals.get("PI_SETTLED_WEBHOOK_URL", ""); key = vals.get("PI_SETTLED_WEBHOOK_KEY", "")
+        if not url or not (key or vals.get("PI_SETTLED_WEBHOOK_AUTH")): return None
+        ok = url.startswith("https://") or (ALLOW_INSECURE and re.match(r"^http://(127\.0\.0\.1|localhost)[:/]", url))
+        if not ok: return None
+        auth = vals.get("PI_SETTLED_WEBHOOK_AUTH") or f"Bearer {key}"
+        if re.search(r"[\x00-\x1f]", url + auth): return None
+        return {"url": url, "auth": auth}
+    except OSError:
+        return None
+
+labels = {}  # session_id -> label
+def refresh_labels():
+    try:
+        r = rex("ls", "--json")
+        if r.returncode == 0:
+            for s in json.loads(r.stdout).get("sessions", []): labels[s["session_id"]] = s.get("label", "")
+    except Exception as e:
+        log("label refresh failed:", type(e).__name__)
+
+def excerpt_for(sid, bid, record):
+    msg = (record or {}).get("msg") or ""
+    if msg: return msg[:800]
+    try:
+        r = rex("capture", "-s", sid, "-b", bid, "--trim", "--unwrap")
+        if r.returncode == 0: return r.stdout.strip()[-800:]
+    except Exception: pass
+    return ""
+
+def cwd_for(sid, bid):
+    try:
+        r = rex("api", "call", "-s", sid, "com.superlogical.terminal.process", json.dumps({"block_id": bid, "args": {}}))
+        if r.returncode == 0:
+            d = json.loads(r.stdout); return (d.get("foreground") or d.get("child") or {}).get("cwd")
+    except Exception: pass
+    return None
+
+def post(item):
+    slug, prof, payload = item["slug"], item["profile"], item["payload"]
+    payload["excerpt"] = excerpt_for(payload["rexSessionId"], payload["rexBlockId"], item.get("record"))
+    c = cwd_for(payload["rexSessionId"], payload["rexBlockId"])
+    if c: payload["cwd"] = c
+    body = json.dumps(payload).encode()
+    for attempt in (1, 2):
+        try:
+            req = urllib.request.Request(prof["url"], data=body, method="POST",
+                headers={"Content-Type": "application/json", "Authorization": prof["auth"]})
+            with urllib.request.urlopen(req, timeout=5) as resp: code = resp.status
+            log(f"POST slug={slug} status={payload['status']} state={payload.get('rexState')} http={code}"); return
+        except urllib.error.HTTPError as e:
+            log(f"POST slug={slug} status={payload['status']} http={e.code}")
+            if e.code < 500: return
+        except Exception as e:
+            log(f"POST slug={slug} status={payload['status']} failed={type(e).__name__}")
+        time.sleep(1)
+
+last_state = {}   # (block, rid) -> state
+pending = {}      # block -> (due, item)
+lock = threading.Lock()
+
+def schedule(block, item):
+    with lock: pending[block] = (time.time() + DEBOUNCE, item)
+
+def cancel(block):
+    with lock: pending.pop(block, None)
+
+def flusher():
+    while True:
+        time.sleep(0.1)
+        now = time.time(); due = []
+        with lock:
+            for b, (t, it) in list(pending.items()):
+                if t <= now: due.append(it); del pending[b]
+        for it in due: threading.Thread(target=post, args=(it,), daemon=True).start()
+
+def window_for(sid, bid):
+    try:
+        r = rex("window", "ls", "-s", sid, "--json")
+        for w in json.loads(r.stdout).get("windows", []):
+            for l in w.get("layers", []):
+                if any(b.get("block_id") == bid for b in l.get("blocks", [])):
+                    return w.get("window_id"), w.get("label", "")
+    except Exception as e:
+        log("window lookup failed:", type(e).__name__)
+    return None, ""
+
+def handle(ev):
+    t = ev.get("type"); pl = ev.get("payload") or {}
+    if t == "session_created":
+        s = pl.get("session") or {}; labels[s.get("session_id")] = s.get("label", ""); return
+    if t == "session_destroyed":
+        labels.pop(pl.get("session_id"), None); return
+    if t != "session_event": return
+    sid = pl.get("session_id"); inner = pl.get("event") or {}
+    it = inner.get("type"); ip = inner.get("payload") or {}
+    if it == "session_label_changed": labels[sid] = ip.get("label", ""); return
+    if it != "block_event": return
+    name = ip.get("name"); bid = ip.get("block_id"); data = ip.get("payload") or {}
+    if name == "program_status_changed":
+        rec = data.get("record") or {}; state = rec.get("state"); rid = data.get("id", "")
+        if state == "working" or state not in SETTLE:
+            last_state[(bid, rid)] = state
+            if state == "working": cancel(bid)
+            return
+        if last_state.get((bid, rid)) == state: return
+        first = (bid, rid) not in last_state
+        last_state[(bid, rid)] = state
+        if first and state == "idle": return  # startup idle report, not a settle
+        status, extra = SETTLE[state], {"rexState": state, "rexKind": rec.get("kind"), "rexRecordId": rid, "agentApp": rec.get("effective_app") or rec.get("app")}
+        record = rec
+    elif name == "child_exited":
+        code = data.get("exit_code", 0)
+        status, extra, record = ("settled" if code == 0 else "error"), {"rexState": "exited", "exitCode": code}, None
+    else:
+        return
+    if sid not in labels: refresh_labels()
+    label = labels.get(sid, "")
+    slug = label.split("/", 1)[0].strip().lower()
+    prof = load_profile(slug) if slug else None
+    if not prof: return
+    wid, wlabel = window_for(sid, bid)
+    extra.update({"rexWindowId": wid, "rexWindowLabel": wlabel,
+                  "task": wlabel or (label.split("/", 1)[1] if "/" in label else "")})
+    payload = {"source": "rex-settled-watch", "eventId": str(uuid.uuid4()),
+               "timestamp": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
+               "status": status, "aborted": False, "host": HOST, "rexServer": os.environ.get("REX_SERVER", ""),
+               "rexSessionId": sid, "rexBlockId": bid, "label": label, "grokbotProfile": slug, **extra}
+    schedule(bid, {"slug": slug, "profile": prof, "payload": payload, "record": record})
+
+def main():
+    threading.Thread(target=flusher, daemon=True).start()
+    backoff = 1
+    while True:
+        refresh_labels()
+        env = dict(os.environ); env["REX_AUTOSTART"] = "0"
+        p = subprocess.Popen([REX, "--autostart=false", "events", "--all", "--json"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
+        log("watching", os.environ.get("REX_SERVER", "(default server)"))
+        started = time.time()
+        for line in p.stdout:
+            try: handle(json.loads(line))
+            except Exception as e: log("event error:", type(e).__name__)
+        p.wait()
+        backoff = 1 if time.time() - started > 30 else min(backoff * 2, 30)
+        log(f"event stream ended; retry in {backoff}s"); time.sleep(backoff)
+
+if __name__ == "__main__":
+    main()

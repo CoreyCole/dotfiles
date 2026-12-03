@@ -1,0 +1,21 @@
+[Unit]
+Description=Rex settled-event watcher (push notifications)
+# The rex server is not managed by this unit. Do not add ExecStartPre
+# lines that start or restart it. The watcher retries if the event
+# stream drops.
+After=default.target
+
+[Service]
+Type=simple
+# Default socket for a typical Linux user session. install.sh rewrites
+# REX_SERVER (and REX_BIN, when it can see the binary) for this machine.
+Environment=REX_SERVER=unix://%t/rex/server.sock
+Environment=REX_AUTOSTART=0
+ExecStart=%h/.local/bin/rex-settled-watch
+Restart=always
+RestartSec=2
+StandardOutput=append:%h/.local/state/rex/watcher.log
+StandardError=append:%h/.local/state/rex/watcher.log
+
+[Install]
+WantedBy=default.target

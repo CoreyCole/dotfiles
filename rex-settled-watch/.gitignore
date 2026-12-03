@@ -1,0 +1,3 @@
+# Never commit a real per-bot webhook profile.
+*.env
+!pi-webhooks.env.example
