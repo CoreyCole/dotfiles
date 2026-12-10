@@ -2,6 +2,7 @@
 name: q-manager
 description: Delegates one QRSPI task and reports completion, blockers, or critical design decisions to q-ceo, or to the human when this session is the top-level manager.
 compatibility: Requires subagent, subagent_steer, subagent_peek, subagent_stop, caller_ping, and subagent_done.
+disable-model-invocation: true
 ---
 
 # q-manager

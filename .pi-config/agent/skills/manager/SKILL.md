@@ -1,6 +1,7 @@
 ---
 name: manager
 description: Coordinate durable Pi child sessions.
+disable-model-invocation: true
 ---
 
 # Manage Pi Child Sessions

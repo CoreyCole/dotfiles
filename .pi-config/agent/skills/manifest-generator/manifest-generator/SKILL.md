@@ -9,6 +9,7 @@ allowed-tools:
   - Write
   - Read
   - AskUserQuestion
+disable-model-invocation: true
 ---
 
 # ManifestGenerator

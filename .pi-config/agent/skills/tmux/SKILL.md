@@ -4,6 +4,7 @@ description: "Remote control tmux sessions for interactive CLIs (python, gdb, et
 license: Vibecoded
 references:
   - https://github.com/mitsuhiko/agent-stuff/tree/main/skills/tmux
+disable-model-invocation: true
 ---
 
 # tmux Skill

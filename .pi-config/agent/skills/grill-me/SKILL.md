@@ -1,6 +1,7 @@
 ---
 name: grill-me
 description: Interview the user relentlessly about a plan or design until reaching shared understanding, resolving each branch of the decision tree. Use when the user says "grill me", wants to stress-test a plan, defend a design, pressure-test tradeoffs, or be interviewed one question at a time.
+disable-model-invocation: true
 ---
 
 # Grill Me

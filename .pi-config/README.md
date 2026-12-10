@@ -26,13 +26,15 @@ Because `~/.pi` is symlinked to this tracked directory, those paths resolve dire
 
 There is no extra resource symlink layer.
 
+Agent-agnostic skills, including the QRSPI `q-*` and `qrspi-*` skills, live in the repo-root `~/dotfiles/.agents/skills/` instead. pi loads that directory through the `skills:` list in `agent/settings.json`, and agy and other harnesses find each skill through a link in `~/.agents/skills/`. `agent/skills/` keeps the pi-only skills, such as `q-manager` and `q-ceo`.
+
 ## Important paths
 
 ### Tracked source config
 
 - `agent/mcp.json` — tracked MCP configuration
 - `agent/extensions/` — custom global Pi extensions checked into dotfiles
-- `agent/skills/` — custom skills checked into dotfiles
+- `agent/skills/` — pi-only custom skills checked into dotfiles (agent-agnostic skills are in the repo-root `.agents/skills/`)
 - `agent/agents/` — custom agent definitions checked into dotfiles
 - `agent/scripts/` — scripts used by tracked extensions/tool hooks
 - `config/tool-hooks.json` — tracked tool-hook configuration

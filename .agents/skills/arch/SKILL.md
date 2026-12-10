@@ -11,6 +11,7 @@ references:
   - references/network.md
   - references/maintenance.md
   - references/virtualization.md
+disable-model-invocation: true
 ---
 
 # Arch Linux System Skill

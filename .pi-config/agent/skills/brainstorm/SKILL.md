@@ -4,6 +4,7 @@ description: |
   Free-form ideation that investigates context, clarifies goals, explores approaches,
   validates direction, then routes into QRSPI (`/q-question` or `/q-outline`).
   Use when the user wants open-ended brainstorming before entering the staged workflow.
+disable-model-invocation: true
 ---
 
 # Brainstorm

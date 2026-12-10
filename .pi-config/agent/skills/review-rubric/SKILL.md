@@ -4,6 +4,7 @@ description: |
   Code review guidelines and quality rubric. Shared by the /review extension
   and the reviewer subagent. Provides priority levels, security checks, and
   structured review standards. Use when reviewing code changes of any kind.
+disable-model-invocation: true
 ---
 
 # Code Review Rubric

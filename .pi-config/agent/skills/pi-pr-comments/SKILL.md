@@ -1,6 +1,7 @@
 ---
 name: pi-pr-comments
 description: Address GitHub PR review comments in pi. Use when asked to handle PR comments, respond to review feedback, fix review comments, reply to GitHub PR comments, or work through unresolved review threads. Fetches comments with gh, batches triage with the user, applies fixes on the correct branch, and replies on GitHub using pi's /answer flow.
+disable-model-invocation: true
 ---
 
 # Address PR Review Comments In Pi

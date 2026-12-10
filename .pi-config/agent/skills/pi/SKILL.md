@@ -1,6 +1,7 @@
 ---
 name: pi
 description: Build and customize pi itself (not end-user task execution). Use when asked to create or modify pi config, extensions, AGENTS.md behavior, skills/prompts/themes loading, package wiring, or integration surfaces for external tools/services.
+disable-model-invocation: true
 ---
 
 # Pi Customization Skill

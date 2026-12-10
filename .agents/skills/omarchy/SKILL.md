@@ -1,6 +1,7 @@
 ---
 name: omarchy
 description: Manage and configure Omarchy Linux systems. Use when user asks about Omarchy, Hyprland, themes, keybindings, system config, or any omarchy-* commands.
+disable-model-invocation: true
 ---
 
 # Omarchy Skill

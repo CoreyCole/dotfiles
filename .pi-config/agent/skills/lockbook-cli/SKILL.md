@@ -2,6 +2,7 @@
 name: lockbook-cli
 description: Uses the Lockbook CLI to list, create, upload, download, edit, share, and synchronize Lockbook files. Use when asked to "upload to Lockbook", "copy into Lockbook", "share through Lockbook", "export from Lockbook", or work with the `clients/cli` command surface.
 allowed-tools: Read, Bash
+disable-model-invocation: true
 ---
 
 # Lockbook CLI
