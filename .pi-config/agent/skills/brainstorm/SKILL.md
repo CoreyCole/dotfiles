@@ -2,7 +2,7 @@
 name: brainstorm
 description: |
   Free-form ideation that investigates context, clarifies goals, explores approaches,
-  validates direction, then routes into QRSPI (`/q-question` or `/q-outline`).
+  validates direction, then routes into QRSPI (`/q-question`) or straight to the detailed plan (`/q-plan`).
   Use when the user wants open-ended brainstorming before entering the staged workflow.
 disable-model-invocation: true
 ---
@@ -47,7 +47,7 @@ Phase 5: Route into QRSPI
 If you're about to edit or create source files, stop and check:
 
 1. Did you validate the direction with the user?
-2. Did you decide whether this should start at `/q-question` or `/q-outline`?
+2. Did you decide whether this should start at `/q-question` or go straight to `/q-plan`?
 
 If not, you're cutting corners.
 
@@ -122,13 +122,17 @@ Use `/q-question` when:
 - the current behavior or constraints need investigation before design
 - multiple interpretations are still plausible
 
-### Fast Path: `/q-outline`
+`/q-question` starts the whole QRSPI pipeline (question, research, design, plan and the rest), as described in `qrspi-planning`. Once it starts, every stage runs.
 
-Use `/q-outline` when:
+### Simple tasks: straight to `/q-plan`
+
+A simple task does not need the pipeline. It can go straight to the detailed plan, `/q-plan`, which works from the ticket when there is no `design.md`. Suggest this when:
 - the task is small and straightforward
 - the implementation shape is already obvious
 - there is little or no product/design ambiguity
 - one or two vertical slices should cover the work cleanly
+
+This is not a tier. The person who asks decides; recommend it, don't choose it for them.
 
 ### Tiny Fixes
 
@@ -150,7 +154,7 @@ Next: /q-question [ticket-or-description]
 
 ```text
 Summary: The task is straightforward, the implementation shape is already obvious, and we do not need a separate research pass.
-Next: /q-outline [task-or-plan-dir]
+Next: /q-plan [ticket-or-description]
 ```
 
 ## Rules
@@ -159,5 +163,5 @@ Next: /q-outline [task-or-plan-dir]
 - Do not create ad hoc implementation chains from this skill.
 - Do not create todos, feature branches, or commit plans here.
 - Use this skill to align on direction, then route into QRSPI.
-- Prefer `/q-question` unless the task is clearly a good fit for the `/q-outline` fast path.
+- Prefer `/q-question` unless the task is clearly simple enough to go straight to `/q-plan`.
 - Keep the conversation grounded in the actual codebase, not just abstract ideas.

@@ -63,7 +63,7 @@ Be constructively adversarial and collaborative:
    - Stop when the plan/design has clear goals, scope, constraints, decision rationale, open risks, and next steps.
    - If the discussion should enter QRSPI, recommend the next stage:
      - `/q-question` when research questions remain
-     - `/q-outline` when the implementation shape is already clear
+     - `/q-plan` (straight to the detailed plan, working from the ticket) when the task is simple and the implementation shape is already clear
      - direct implementation only for tiny fixes
 
 ## Question Format
