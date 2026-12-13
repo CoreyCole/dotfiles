@@ -75,7 +75,9 @@ rex window close -s <slug> <label>
 - The settle watcher (`/home/box/bin/rex-settled-watch`) keys off the SESSION label `<slug>` and posts using `~/.config/grok-bot/pi-webhooks/<slug>.env`.
 - That's another reason the session must be exactly the slug: a `slug/task` or random session gets no settle push.
 - A bot without that profile gets no settle push, so create one before relying on it.
-- pi's rex extension and agy's Stop hook may also POST, so dedupe settle notifications on eventId.
+- The rex watcher's `rex-settled-watch` push is the **only** settle notice, for pi and agy alike (owner rule, 2026-12-12). There is no separate pi settle webhook. Never drop a push on the assumption that another notice will cover it; a bot's routine silently dropped a finished pi run that way.
+  - Treat repeated pushes with the same `eventId` as duplicates. That is the only dedupe.
+- On every settle wake, read the window output and any handoff or research file the agent wrote, and report the findings to the owner in that same turn. Never just announce that the agent finished.
 - agy runs and authenticates in box panes too.
 
 ## Omarchy (heavy go work)
@@ -111,7 +113,7 @@ rex window new -s <slug> <plain-english-label> --keep-open -c <cwd> $A -- agy --
 ## Settle push setup (every new bot, once, before relying on pushes)
 The watcher only pushes for a session label that has a profile. A new bot does this once:
 1. Your slug is your bot name in lowercase kebab-case (e.g. `CI manager` -> `ci-manager`). Use it as your one rex session label on the box and on Omarchy.
-2. Create a webhook routine on yourself (UpdateRoutine, trigger type `webhook`) whose prompt says: a rex settle push arrived; read the payload's `label`/`status`, `rex capture` that window, and continue or report the task. Dedupe on `eventId`.
+2. Create a webhook routine on yourself (UpdateRoutine, trigger type `webhook`) whose prompt says: a rex settle push arrived; read the payload's `label`/`status`, `rex capture` that window, and continue or report the task in that same turn. Wake for every `rex-settled-watch` push whatever `agentApp` is (pi or agy); dedupe only on a repeated `eventId`.
 3. Write `~/.config/grok-bot/pi-webhooks/<slug>.env` with `PI_SETTLED_WEBHOOK_URL=...` and `PI_SETTLED_WEBHOOK_KEY=...` (Bearer by default), directory mode 700, file mode 600, on the box AND on Omarchy (pipe it over SSH from the box). Never print, log, or paste the URL or key in chat. If you can't read the routine's key yourself, ask the owner to fill it in through a secure form; never ask for it in chat.
 4. Get the owner's go-ahead in your own chat before writing the file on Omarchy.
 5. Verify without printing values: the file exists, the mode is 600, both keys are non-empty. After your first agent run settles, check `~/.local/state/rex/watcher.log` on Omarchy for `POST slug=<slug> ... http=2xx`.
