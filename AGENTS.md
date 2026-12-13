@@ -16,7 +16,7 @@ Current layout:
 - Runtime/tracked discovery paths: `.pi-config/agent/extensions`, `.pi-config/agent/skills`, `.pi-config/agent/agents`, `.pi-config/agent/mcp.json`
 - Agent-agnostic skills live in root `.agents/skills/`, which pi loads through `skills:` in `agent/settings.json` (`~/dotfiles/.agents/skills`) and agy reads through per-skill links in `~/.agents/skills/`. The QRSPI `q-*` and `qrspi-*` skills live there; only the pi-only `q-manager` and `q-ceo` stay in `.pi-config/agent/skills/`.
 - Every real skill folder in dotfiles carries `disable-model-invocation: true` in its `SKILL.md` frontmatter, so it loads only when named (for example `/skill:name`). Add the flag to new skills too.
-- `.agents/skills/coding-agent-in-rex`, `omarchy-over-tailnet` and `pr-links` are backups of Grok Bot's own skills. Their source is Grok Bot's library on its box (`/home/box/agent-data/workflows/`). When `just sync-thoughts` runs there, cn-agents `scripts/sync-thoughts.sh` copies every library skill here one way, adds the flag, and commits and pushes to main. Edit them in Grok Bot's library, not here: an edit here is overwritten on the next sync from the box.
+- `.agents/skills/grokbot/` holds Grok Bot's skills (`coding-agent-in-rex`, `omarchy-over-tailnet`, `pr-links`, and any new ones). Dotfiles is the source for them: each Grok Bot account keeps one library skill that points here, pulls dotfiles, and reads the matching `grokbot/<name>/SKILL.md`. Edit them here and commit to main like any other dotfiles change; nothing copies them from a Grok Bot library anymore. They keep `disable-model-invocation: true` like every dotfiles skill, and pi's recursive scan of `~/dotfiles/.agents/skills` also finds them.
 
 Recommended setup:
 
