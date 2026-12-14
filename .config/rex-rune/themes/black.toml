@@ -1,0 +1,11 @@
+name = "Black"
+appearance = "dark"
+ground = "#000000"
+card = "#000000"
+sidebar = "#000000"
+ink = "#ffffff"
+
+[terminal]
+background = "#000000"
+foreground = "#ffffff"
+cursor = "#ffffff"

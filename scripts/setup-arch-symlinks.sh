@@ -103,6 +103,10 @@ link "$REPO_DIR/.config/omarchy/themes/tokyo-night-black" \
 link "$REPO_DIR/.config/omarchy/backgrounds/tokyo-night-black" \
     "$HOME/.config/omarchy/backgrounds/tokyo-night-black"
 
+# Rex Rune keeps hosts, sessions, and window state in workspace.json.
+# Track only the theme files.
+link "$REPO_DIR/.config/rex-rune/themes" "$HOME/.config/rex-rune/themes"
+
 if [[ "$backed_up" -eq 1 ]]; then
     echo "Existing paths were backed up under: $BACKUP_DIR"
 fi

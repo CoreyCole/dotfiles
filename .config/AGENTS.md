@@ -120,6 +120,21 @@ If tracking fcitx5 config, symlink stable files individually, for example:
 - `conf/notifications.conf`
 - `conf/xcb.conf`
 
+## Rex Rune
+
+Do not symlink the whole `~/.config/rex-rune/` directory. It mixes the Black theme with runtime state:
+
+- `workspace.json`
+- `workspace.json.lock`
+
+Track theme files only:
+
+```bash
+~/.config/rex-rune/themes -> ~/dotfiles/.config/rex-rune/themes
+```
+
+`themes/black.toml` is the `#000000` chrome and terminal background. Rex Rune follows that directory symlink. Select `custom:black` in the app. Do not freeze that selection into `workspace.json`.
+
 ## Before symlinking new config
 
 1. Inspect both the live path and the dotfiles path.
