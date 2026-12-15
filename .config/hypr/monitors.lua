@@ -45,7 +45,9 @@ local lg_tv = "desc:LG Electronics LG TV"
 hl.env("GDK_SCALE", "1")
 
 hl.monitor({ output = dell, mode = "2560x1440", position = "0x0", scale = 1, transform = 1 })
-hl.monitor({ output = seanix, mode = "2560x1440@144", position = "0x0", scale = 1, transform = 1 })
+-- 144 Hz is 580 MHz into a 600 MHz HDMI limit on this iGPU. The link does not
+-- retrain after boot or sleep, and the connector stays "connected" so nothing retries.
+hl.monitor({ output = seanix, mode = "2560x1440@60", position = "0x0", scale = 1, transform = 1 })
 hl.monitor({ output = lg_monitor, mode = "2560x1440", position = "1440x0", scale = 1 })
 hl.monitor({ output = lg_tv, mode = "3840x2160", position = "4000x0", scale = 1 })
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })

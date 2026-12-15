@@ -105,7 +105,7 @@ See `references/` for detailed documentation:
 - [`references/manual-index.md`](references/manual-index.md) — Omarchy manual topic index (fetch from `https://learn.omacom.io` before answering "how do I" questions)
 - [`references/gpu-memory.md`](references/gpu-memory.md) — Missing RAM, AMD GPU buffers, the live 4 GiB TTM reclaim threshold, and Hyprland exit with Herdr session checks
 - [`references/looknfeel.md`](references/looknfeel.md) — Custom window border and gap settings
-- [`references/monitors.md`](references/monitors.md) — desc:-based monitor matching for robust multi-monitor/DisplayLink setups
+- [`references/monitors.md`](references/monitors.md) — desc:-based monitor matching, and the open Seanix HDMI follow-up (60 Hz pin, unproven after reboot and sleep)
 - [`references/screensharing.md`](references/screensharing.md) — Firefox/Chromium screen-share permission errors, missing ScreenCast interface, portal environment diagnosis, and confirmed restart repair
 - [`references/dev-env-zsh.md`](references/dev-env-zsh.md) — mise is the node version manager; zsh users must add `eval "$(mise activate zsh)"` for `npm install -g` binaries to be on PATH
 - [`references/mise-go.md`](references/mise-go.md) — Chestnut Go is Nix `pkgs-go.go_1_27`; do not use `omarchy-install-dev-env go` (`go@latest`). A missing global `go` only breaks `mise up` of `go:` tools.
