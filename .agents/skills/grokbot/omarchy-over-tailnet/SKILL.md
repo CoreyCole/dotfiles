@@ -34,13 +34,20 @@ The Tailscale plugin/connector (`tailscale` MCP namespace) does NOT work for thi
    sleep 12
    ```
    Then repeat step 1 and retry SSH.
-4. If tailscaled isn't running at all (for example after the box was replaced), start it with the same `nohup` command. If `status` then says logged out or needs login, run `$TS --socket $S up` and give the user the login URL it prints to approve (they sign in as their chestnutfi.com account). Never print auth keys or state files.
+4. If tailscaled isn't running at all (for example after the box was replaced), start it with the same `nohup` command. If `status` then says logged out, needs login, or "Machine is not yet approved by tailnet admin" (NeedsMachineAuth), stop: never run `tailscale up` or log in, and don't do it for another bot. Use the swarm-laptop fallback below, and tell Corey that a chestnutfi.com tailnet admin has to approve the box's node (he isn't an admin). Never print auth keys or state files.
 5. If SSH prints a login.tailscale.com check link (Tailscale SSH check mode), send that link to the user to approve, then retry.
 6. Intermittent single SSH aborts happen. Retry once before diagnosing.
 
+## Fallback when the box's own Tailscale is down: go through the swarm laptop
+When the box's tailscaled is stuck (NeedsMachineAuth, logged out, no peers) and step 3's restart doesn't fix it, Omarchy is still reachable through Corey's swarm laptop. Bonus manager uses this path.
+- Run a machine-targeted Shell with machineId `55e691a2-9e6d-4503-8908-be2c06994b1e` (the swarm laptop), and from there: `ssh -o BatchMode=yes -o ConnectTimeout=15 coreycole@omarchy.tail5bae7.ts.net '<cmd>'`. The direnv wrapping below works the same way.
+- Every laptop command raises Corey's approval card, so batch work into as few commands as you can.
+- SSH sometimes prints a login.tailscale.com check link. Send it to Corey to approve, then retry.
+- Still never run `tailscale up` or log in, on the box or the laptop.
+
 ## Don'ts
 - Don't use the Tailscale plugin, AuthenticateMcpServer for tailscale, or the browser for this.
-- Don't run `tailscale logout` or delete the state dir. That forces a new device approval, and the user isn't a tailnet admin.
+- Don't run `tailscale up`, log in, or run `tailscale logout`, and don't delete the state dir. That forces a new device approval, and the user isn't a tailnet admin.
 - Don't touch other devices on the tailnet.
 
 ## Load the chestnut-flake dev shell (direnv) in non-interactive SSH
