@@ -36,3 +36,13 @@ Sources: `/usr/share/omarchy/default/hypr/monitor-workspaces.lua`, `/usr/share/o
 Port names like `DVI-I-3` are assigned by the kernel/driver at enumeration time. With DisplayLink docks, unplugging one monitor can cause remaining monitors to shift to different port names. A monitor configured for portrait on port A will rotate the wrong monitor if it moves to that port.
 
 `desc:` rules bind config to the monitor's identity, making the setup robust to any combination of monitors being connected.
+
+## Lock blanks HDMI, and the Seanix stays black
+
+`omarchy-system-lock` locks the session, then about 5 seconds later `omarchy-brightness-display off` runs `hl.dsp.dpms({ action = "disable" })` on every output. Unlock runs `omarchy-system-wake`, which enables DPMS again.
+
+The left Seanix (`HDMI-A-1`, `NX-EDG27`, 2560x1440@144, `transform = 1`) often does not light after that. Hyprland still sees the connector as connected and modesets it, so there is no hotplug to recover from. The panel stays black until its power button drops and retrains the HDMI link. That power cycle is a real `monitorremoved` / `monitoradded`. The reconciler then parks the left screen's windows on raw ids 4 and 6, which the bar does not draw. Labeled 4 is the middle LG's first slot, Hyprland id 11, not id 4.
+
+Do not treat a power-cycle recovery as proof that DPMS wake worked. A kernel log with no DRM line, plus `Connector HDMI-A-1 disconnected` only after the power button, means the link never retrained.
+
+Sources: `/usr/share/omarchy/bin/omarchy-system-lock`, `/usr/share/omarchy/bin/omarchy-brightness-display`, `/usr/share/omarchy/shell/plugins/lock/Service.qml` (`idleBlankTimer`, 5000 ms).

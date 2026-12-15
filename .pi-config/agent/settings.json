@@ -1,5 +1,7 @@
 {
-  "lastChangelogVersion": "1.7.0",
+  "collapseChangelog": true,
+  "quietStartup": true,
+  "lastChangelogVersion": "1.10.0",
   "packages": [
     "git:github.com/CoreyCole/pi-deterministic-docs"
   ],
