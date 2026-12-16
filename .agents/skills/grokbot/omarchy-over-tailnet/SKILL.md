@@ -60,3 +60,14 @@ ssh -o BatchMode=yes -o ConnectTimeout=15 coreycole@omarchy.tail5bae7.ts.net 'cd
 - `DIRENV_LOG_FORMAT=` silences direnv's loading messages so output can be parsed.
 - Don't use `zsh -ic` or `zsh -lc`: interactive rc files can prompt or hang, and login shells don't reliably load the hook.
 - If direnv reports ".envrc is blocked", stop and tell Corey. Don't run `direnv allow` yourself.
+
+## eq-beta database reads need no AWS SSO login (verified 2026-12-16)
+- On Omarchy, `~/cn/chestnut-flake/monorepo/workflows/.env.eq-beta.deployed` (gitignored, mode 600) holds `API_URL`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` and `DB_SSLMODE`. `DB_HOST` is a Neon-hosted Postgres host (`*.us-east-2.aws.neon.tech`), reachable over the public internet. The user is `readonly` and sslmode is `require`.
+- Read eq-beta (for example `bonus_calculation_runs` status by run id) with no sign-on:
+  ```
+  cd ~/cn/chestnut-flake/monorepo/workflows && set -a && . ./.env.eq-beta.deployed && set +a && PGPASSWORD="$DB_PASSWORD" psql "host=$DB_HOST port=$DB_PORT user=$DB_USER dbname=$DB_NAME sslmode=$DB_SSLMODE" -X -c "select id, status, started_at, completed_at, failed_at from bonus_calculation_runs where id = '<run-id>'"
+  ```
+- Never print, echo, log or copy the password or any other value from that file.
+- The role is read-only. Writes go through the target's API, never SQL, unless Corey OKs a specific psql write.
+- Don't use the box secret `EQ_BETA_DB_URL`: it is stale and points at the old private RDS host, which doesn't resolve.
+- Pod logs still need the AWS SSO login: `aws sso login --profile eq-alpha --no-browser` (send Corey the approval link), then `chestnut run --env eqb -- kubectl ...`.
