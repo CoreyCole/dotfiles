@@ -50,6 +50,7 @@ Split planning so Grok in pi does the codebase searching and agy designs from wh
 9. Never touch another bot's sessions or windows, or another agent's agy/pi session. If you see another bot's naming mistake, tell the owner instead.
 10. Never print secrets or env files, and never copy credentials; use the existing login.
 11. **Monorepo work runs on Omarchy, never the box.** On the box, `premiumlabs/monorepo` is read-only: no edits, branches, commits, `go build`/`go test`/`golangci-lint`, or new checkouts/worktrees there. Do all monorepo development (editing, building, testing, linting, gt submit) in a rex window on Omarchy. On the box, writing in `cn-agents/thoughts/` and running `just sync-thoughts` stay allowed any time. See `/home/box/cn/AGENTS.md`.
+12. **When you tell a subagent, pi or agy to submit monorepo PRs, tell it to run the `/submit` skill and the `/describe-pr` skill (or `/describe-stack` for a stack) exactly and to pass `.agents/skills/describe-pr/scripts/check-pr-body.sh` (it must print `ok`). Never give it PR body text, and never tell it to pass `--body`/`--body-file` or use `gh pr create`.** The monorepo `PR body template` CI check fails a PR whose body lacks a template heading (owner rule, 2026-12-15, after #23073-#23105 shipped improvised Summary/Why/Proof bodies).
 
 ## Resume ids (record them)
 Record each task's id in its notes dir (e.g. `<notes-dir>/rex-ids.md`) as `task | tool | id | cwd | date`.
