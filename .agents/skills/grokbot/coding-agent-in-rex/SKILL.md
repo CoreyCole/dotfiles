@@ -111,11 +111,20 @@ rex window new -s <slug> <plain-english-label> --keep-open -c <cwd> $A -- agy --
   - On Omarchy it's the `rex-settled-watch.service` systemd --user unit (log: `~/.local/state/rex/watcher.log`).
   - Don't poll `rex capture` to detect completion; wait for the push.
 
+## Swarm MacBook (local Docker/ingestion testing)
+"Corey’s MacBook Pro (2)" (machineId 5f196ae4-453e-45f9-a378-f4b46e5421aa) runs rex as the macOS app and has had a settle watcher since 2026-12-16. Use machine-targeted Shell with that machineId.
+- rex server socket: `unix:///Users/coreycole/Library/Application%20Support/rex/server.sock` (the `rex` CLI default there). The CLI is `~/.local/bin/rex`, so `export PATH=$HOME/.local/bin:$PATH`. Never start a second server, and never `launchctl bootout` the `com.superlogical.rex.server.*` job.
+- Watcher: `~/bin/rex-settled-watch` (same script as the box), run by the LaunchAgent `com.coreycole.rex-settled-watch` (`~/Library/LaunchAgents/com.coreycole.rex-settled-watch.plist`, RunAtLoad, KeepAlive). Log: `~/.local/state/rex/watcher.log`. Template and install steps: `~/dotfiles/rex-settled-watch/README.md` (macOS).
+- Check: `launchctl print gui/$(id -u)/com.coreycole.rex-settled-watch | grep state` (running). Restart: `launchctl kickstart -k gui/$(id -u)/com.coreycole.rex-settled-watch`.
+- Profiles live on the Mac too: `~/.config/grok-bot/pi-webhooks/<slug>.env` (dir 700, file 600). A bot that runs rex on the Mac needs its profile copied there (CopyFromBox from the box profile, never print it). Only `ingestion-engineer` is installed; `chestnut-mcp.env` there is stale, leave it.
+- Same commands as Omarchy, with `REX_SERVER` unset and `--autostart=false`. Same label rule: session = slug, one window per task.
+- Verify with a throwaway window that settles, then close only it: `rex window new -s <slug> settle-test-throwaway --focus=false --keep-open -- sh -c 'echo test; sleep 2'`. Expect `POST slug=<slug> status=settled state=exited http=200` in the log (this wakes the bot's routine once).
+
 ## Settle push setup (every new bot, once, before relying on pushes)
 The watcher only pushes for a session label that has a profile. A new bot does this once:
 1. Your slug is your bot name in lowercase kebab-case (e.g. `CI manager` -> `ci-manager`). Use it as your one rex session label on the box and on Omarchy.
 2. Create a webhook routine on yourself (UpdateRoutine, trigger type `webhook`) whose prompt says: a rex settle push arrived; read the payload's `label`/`status`, `rex capture` that window, and continue or report the task in that same turn. Wake for every `rex-settled-watch` push whatever `agentApp` is (pi or agy); dedupe only on a repeated `eventId`.
-3. Write `~/.config/grok-bot/pi-webhooks/<slug>.env` with `PI_SETTLED_WEBHOOK_URL=...` and `PI_SETTLED_WEBHOOK_KEY=...` (Bearer by default), directory mode 700, file mode 600, on the box AND on Omarchy (pipe it over SSH from the box). Never print, log, or paste the URL or key in chat. If you can't read the routine's key yourself, ask the owner to fill it in through a secure form; never ask for it in chat.
+3. Write `~/.config/grok-bot/pi-webhooks/<slug>.env` with `PI_SETTLED_WEBHOOK_URL=...` and `PI_SETTLED_WEBHOOK_KEY=...` (Bearer by default), directory mode 700, file mode 600, on the box AND on Omarchy (pipe it over SSH from the box), and on the swarm MacBook if the bot runs rex there (CopyFromBox). Never print, log, or paste the URL or key in chat. If you can't read the routine's key yourself, ask the owner to fill it in through a secure form; never ask for it in chat.
 4. Get the owner's go-ahead in your own chat before writing the file on Omarchy.
 5. Verify without printing values: the file exists, the mode is 600, both keys are non-empty. After your first agent run settles, check `~/.local/state/rex/watcher.log` on Omarchy for `POST slug=<slug> ... http=2xx`.
 

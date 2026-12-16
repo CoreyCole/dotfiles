@@ -153,7 +153,21 @@ Log and pid (when not using systemd, or in addition to the journal):
 
 **Linux with systemd --user (Omarchy today).** The watcher is `rex-settled-watch.service`. The rex server itself is **not** a systemd unit on Omarchy; it was started separately and listens on `unix:///run/user/1000/rex/server.sock`. Linger is off, so if every user session logs out, both the server (if it was started in that session) and the watcher stop, and settle pushes pause until they are back. `install.sh` warns when linger is off. Do not start a second rex server.
 
-**macOS.** There is no verified launchd unit in this repo. If you run rex on a Mac and want pushes from that machine, run the watcher as a long-lived process with `REX_SERVER` set to that Mac's rex socket (`./install.sh` will print the non-systemd start command). Do not treat a Mac install as known-good until you have checked a test settle.
+**macOS (Corey's swarm MacBook, verified 2026-12-16).** The watcher is a launchd LaunchAgent, label `com.coreycole.rex-settled-watch`, template `com.coreycole.rex-settled-watch.plist` in this directory. rex runs as the macOS app, and its server (`com.superlogical.rex.server.<hash>`) listens on `unix:///Users/coreycole/Library/Application%20Support/rex/server.sock` (note the `%20`; this is also the `rex` CLI default there, so `rex ls` needs no env). The same script runs unchanged under Homebrew python3. It lives at `~/bin/rex-settled-watch` on the Mac, with `REX_BIN=~/.local/bin/rex` set in the plist.
+
+```bash
+mkdir -p ~/bin ~/.local/state/rex ~/.config/grok-bot/pi-webhooks && chmod 700 ~/.config/grok-bot/pi-webhooks
+cp rex-settled-watch ~/bin/ && chmod 755 ~/bin/rex-settled-watch
+# profile: copy ~/.config/grok-bot/pi-webhooks/<slug>.env from the box (CopyFromBox), chmod 600, never print it
+cp com.coreycole.rex-settled-watch.plist ~/Library/LaunchAgents/   # edit paths if the user is not coreycole
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.coreycole.rex-settled-watch.plist
+launchctl print gui/$(id -u)/com.coreycole.rex-settled-watch | grep state     # state = running
+tail ~/.local/state/rex/watcher.log                                            # "watching unix:///Users/..."
+# restart: launchctl kickstart -k gui/$(id -u)/com.coreycole.rex-settled-watch
+# stop:    launchctl bootout gui/$(id -u)/com.coreycole.rex-settled-watch
+```
+
+On the Mac, `install.sh` is not used. Do not start a second rex server there.
 
 ## Verification
 
@@ -193,3 +207,4 @@ A slug with no profile file produces no POST and no error line for that event. T
 - `rex-settled-watch.service` — systemd --user unit template (`install.sh` fills in machine-specific paths)
 - `start-watcher.sh` — pidfile launcher for machines without a systemd user bus, installed as `rex-settled-watch-start`
 - `pi-webhooks.env.example` — variable names and placeholders only
+- `com.coreycole.rex-settled-watch.plist` — macOS launchd LaunchAgent template (MacBook)

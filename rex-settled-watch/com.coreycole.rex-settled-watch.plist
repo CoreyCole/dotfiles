@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- Template. Replace /Users/coreycole with the real home dir. Install: see README "macOS". -->
+<dict>
+  <key>Label</key><string>com.coreycole.rex-settled-watch</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/python3</string>
+    <string>/Users/coreycole/bin/rex-settled-watch</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>REX_SERVER</key><string>unix:///Users/coreycole/Library/Application%20Support/rex/server.sock</string>
+    <key>REX_BIN</key><string>/Users/coreycole/.local/bin/rex</string>
+    <key>REX_AUTOSTART</key><string>0</string>
+    <key>PATH</key><string>/Users/coreycole/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>/Users/coreycole/.local/state/rex/watcher.log</string>
+  <key>StandardErrorPath</key><string>/Users/coreycole/.local/state/rex/watcher.log</string>
+</dict>
+</plist>
