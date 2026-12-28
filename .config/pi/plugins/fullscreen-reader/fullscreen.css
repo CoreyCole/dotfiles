@@ -1,0 +1,12 @@
+/* Global rules for fullscreen reading mode: hides Pi Roam chrome, tab strips, sidebar, and composer dock. */
+
+html[data-box-fullscreen][data-box-fullscreen] [data-title-bar],
+html[data-box-fullscreen][data-box-fullscreen] [data-coding-strip],
+html[data-box-fullscreen][data-box-fullscreen] [data-pane-tabs],
+html[data-box-fullscreen][data-box-fullscreen] [data-coding-sidebar],
+html[data-box-fullscreen][data-box-fullscreen] [data-coding-splitter],
+html[data-box-fullscreen][data-box-fullscreen] [data-coding-title-row],
+html[data-box-fullscreen][data-box-fullscreen] [data-coding-compact-top],
+html[data-box-fullscreen][data-box-fullscreen] [data-main-foot] {
+	display: none;
+}
