@@ -4,11 +4,9 @@
 // SessionModels/SessionControl/makeWorkspace/makeThing, and owner principal for RolePlaces/ThingsList/
 // LeadWatchKind edits.
 
-import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import {
+	ArchivedList,
 	type Context,
 	type Ctx,
 	contribute,
@@ -28,6 +26,7 @@ import {
 	until,
 	uuidv7,
 	type Watchable,
+	Workspace,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
@@ -376,86 +375,46 @@ function mapRoamError(error: unknown): HttpResponse {
 	return jsonError(500, "internal server error");
 }
 
-interface WorkspaceLine {
+interface ArchivedWorkspaceRow {
 	readonly workspace: WorkspaceId;
 	readonly kind: string;
 	readonly name: string;
 	readonly parent: WorkspaceId;
-	readonly archivedAt: number;
 }
 
-/** The store methods this route uses. `ThingsStore` is not on the plugin import surface. */
-interface ArchiveStore {
-	workspaces: {
-		one: {
-			page: (
-				key: { readonly workspace: WorkspaceId },
-				limit: number,
-				ctx: Context,
-			) => Promise<{ readonly items: readonly WorkspaceLine[] }>;
-		};
-	};
-	setArchived: (
-		args: { readonly parent: WorkspaceId; readonly workspace: WorkspaceId; readonly archived: boolean },
-		ctx: Context,
-	) => Promise<{ readonly archived: boolean }>;
-}
-
-type StoreContract = Parameters<Ctx<PiRoamPrincipal>["get"]>[0];
-
-let storeContract: StoreContract | undefined;
-
-/**
- * The host's `ThingsStore`. It is not exported from `@earendil-works/pi-roam/v1/server` (docs/things.md:
- * other plugins must not import it). The running host has already loaded `contract.server.js`; requiring
- * that same file returns the served contract, so `root.get` binds the real store.
- */
-function piRoamPackageRoot(): string {
-	const starts = [process.argv[1], process.cwd()].filter((start): start is string => typeof start === "string");
-	for (const start of starts) {
-		let dir = start;
-		for (let hop = 0; hop < 12; hop += 1) {
-			const pkg = join(dir, "node_modules", "@earendil-works", "pi-roam", "package.json");
-			if (existsSync(pkg)) return dirname(pkg);
-			const parent = dirname(dir);
-			if (parent === dir) break;
-			dir = parent;
-		}
-	}
-	throw new Error("pi-roam package not found");
-}
-
-function thingsStoreContract(): StoreContract {
-	if (storeContract !== undefined) return storeContract;
-	const from = process.argv[1] ?? process.cwd();
-	const require = createRequire(from);
-	const contractPath = join(piRoamPackageRoot(), "dist", "src", "things", "contract.server.js");
-	const loaded = require(contractPath) as { ThingsStore: StoreContract };
-	storeContract = loaded.ThingsStore;
-	return storeContract;
-}
-
-async function readWorkspaceLine(
-	store: ArchiveStore,
-	workspace: WorkspaceId,
+/** Archived workspaces below Pi whose parent is still live (what a restore brings back). */
+async function listArchivedWorkspaces(
+	host: Host<PiRoamPrincipal>,
+	owner: OwnerIdentity,
+	piId: WorkspaceId,
 	ctx: Context,
-): Promise<WorkspaceLine | undefined> {
-	const page = await store.workspaces.one.page({ workspace }, 1, ctx);
-	return page.items[0];
-}
-
-/** Nearest live workspace above `line`. A live workspace's parent is already live. */
-async function liveParent(store: ArchiveStore, line: WorkspaceLine, ctx: Context): Promise<WorkspaceId | undefined> {
-	let parent: WorkspaceId | undefined = line.parent;
-	const seen = new Set<WorkspaceId>();
-	while (parent !== undefined && parent !== "" && !seen.has(parent)) {
-		seen.add(parent);
-		const above = await readWorkspaceLine(store, parent, ctx);
-		if (above === undefined) return undefined;
-		if (above.archivedAt === 0) return parent;
-		parent = above.parent;
-	}
-	return undefined;
+): Promise<readonly ArchivedWorkspaceRow[]> {
+	return host.root(
+		async (ownerRoot) => {
+			const screen = `${settleNotifyPlugin.id("ctl")}:${uuidv7()}`;
+			const archived = await ownerRoot.get(ArchivedList, { workspace: piId, screen });
+			const watch = await archived.list.watch(ownerRoot);
+			watch.start(async () => {});
+			try {
+				let current = archived.list.value;
+				while (current.moreAfter && ownerRoot.abortSignal?.aborted !== true) {
+					const previous = current;
+					await archived.more(ownerRoot);
+					current = await until(archived.list, (next) => next !== previous, ownerRoot);
+				}
+				return current.rows.map((row) => ({
+					workspace: row.workspace,
+					kind: row.kind,
+					name: row.name,
+					parent: row.parent,
+				}));
+			} finally {
+				await watch.stop();
+			}
+		},
+		ctx,
+		{ principal: owner.principal },
+	);
 }
 
 function notSession(raw: string): HttpResponse {
@@ -479,39 +438,54 @@ function ambiguousSessions(
 	});
 }
 
-async function sessionFromLine(
-	store: ArchiveStore,
-	line: WorkspaceLine,
-	raw: string,
-	ctx: Context,
-): Promise<
-	| { readonly kind: "found"; readonly id: SessionId; readonly parent: WorkspaceId }
-	| { readonly kind: "error"; readonly response: HttpResponse }
-> {
-	if (line.kind !== SessionWorkspace.name) return { kind: "error", response: notSession(raw) };
-	const parent = await liveParent(store, line, ctx);
-	if (parent === undefined) return { kind: "error", response: notSession(raw) };
-	return { kind: "found", id: sessionOf(line.workspace), parent };
+/**
+ * Live session `sessionId` and the parent `archiveWorkspace` is asked on.
+ * Listed as the server (`SessionsHere`), which sees sessions the owner is not a party on.
+ * A direct child of Pi is found under Pi, not only under a project.
+ */
+async function findLiveSession(
+	host: Host<PiRoamPrincipal>,
+	owner: OwnerIdentity,
+	piId: WorkspaceId,
+	sessionId: WorkspaceId,
+	root: Ctx<PiRoamPrincipal>,
+): Promise<{ readonly id: SessionId; readonly parent: WorkspaceId } | undefined> {
+	const places = await listContainerPlaces(host, owner, piId, root);
+	for (const place of places) {
+		const rows = await listDirectSessions(place.id, root);
+		const row = rows.find((item) => item.row === sessionId);
+		if (row !== undefined) return { id: sessionOf(row.row as WorkspaceId), parent: row.parent };
+	}
+	return undefined;
 }
 
 /**
- * Resolves `raw` to a session workspace and the parent `Things.setArchived` needs.
+ * Resolves `raw` to a session and the parent an archive or restore is asked through.
  * A workspace that exists and is not a session is refused. Missing targets are 404.
  */
 async function resolveArchiveTarget(
 	raw: string,
-	store: ArchiveStore,
 	host: Host<PiRoamPrincipal>,
 	owner: OwnerIdentity,
 	piId: WorkspaceId,
 	root: Ctx<PiRoamPrincipal>,
 ): Promise<
 	| { readonly kind: "found"; readonly id: SessionId; readonly parent: WorkspaceId }
+	| { readonly kind: "try-parents"; readonly id: SessionId }
 	| { readonly kind: "error"; readonly response: HttpResponse }
 > {
 	const trimmed = raw.trim();
-	const byId = await readWorkspaceLine(store, trimmed as WorkspaceId, root);
-	if (byId !== undefined) return sessionFromLine(store, byId, trimmed, root);
+	const kindRef = await root.get(WorkspaceKindOf, { workspace: trimmed as WorkspaceId });
+	const liveKind = kindRef.kind.value;
+	if (liveKind !== null && liveKind !== SessionWorkspace.name) {
+		return { kind: "error", response: notSession(trimmed) };
+	}
+	if (liveKind === SessionWorkspace.name) {
+		const found = await findLiveSession(host, owner, piId, trimmed as WorkspaceId, root);
+		if (found !== undefined) return { kind: "found", id: found.id, parent: found.parent };
+		// Listed nowhere live: archived between the kind read and the list, or omitted from it.
+		return { kind: "try-parents", id: sessionOf(trimmed as WorkspaceId) };
+	}
 
 	const sessions = await listAllSessions(host, owner, piId, root);
 	const resolved = resolveSessionTarget(trimmed, sessions);
@@ -525,9 +499,45 @@ async function resolveArchiveTarget(
 		};
 	}
 	if (resolved.kind === "found") {
-		const line = await readWorkspaceLine(store, resolved.item.id, root);
-		if (line === undefined) return { kind: "error", response: sessionNotFound(trimmed) };
-		return sessionFromLine(store, line, trimmed, root);
+		const found = await findLiveSession(host, owner, piId, resolved.item.id, root);
+		if (found === undefined) return { kind: "error", response: sessionNotFound(trimmed) };
+		return { kind: "found", id: found.id, parent: found.parent };
+	}
+
+	const archivedRows = await listArchivedWorkspaces(host, owner, piId, root);
+	const archivedById = archivedRows.find((row) => row.workspace === trimmed);
+	if (archivedById !== undefined) {
+		if (archivedById.kind !== SessionWorkspace.name) return { kind: "error", response: notSession(trimmed) };
+		return { kind: "found", id: sessionOf(archivedById.workspace), parent: archivedById.parent };
+	}
+	if (!trimmed.includes("/")) {
+		const archivedSessions = archivedRows.filter((row) => row.kind === SessionWorkspace.name);
+		for (const ignoreCase of [false, true]) {
+			const matched = archivedSessions.filter((row) =>
+				ignoreCase ? row.name.toLowerCase() === trimmed.toLowerCase() : row.name === trimmed,
+			);
+			if (matched.length === 1) {
+				const row = matched[0]!;
+				return { kind: "found", id: sessionOf(row.workspace), parent: row.parent };
+			}
+			if (matched.length > 1) {
+				return {
+					kind: "error",
+					response: ambiguousSessions(
+						trimmed,
+						matched.map((row) => ({ id: row.workspace, title: row.name, path: [row.name] })),
+					),
+				};
+			}
+		}
+	}
+
+	const things = await root.get(Things, {});
+	const archivedFlag = await things.archivedOf({ workspaces: [trimmed as WorkspaceId] }, root);
+	if (archivedFlag[0]?.archived === true) {
+		// Archived, but the owner's archive list does not show it (a session directly under Pi can).
+		// The handler asks each live container until the parent accepts it.
+		return { kind: "try-parents", id: sessionOf(trimmed as WorkspaceId) };
 	}
 
 	const places = await listContainerPlaces(host, owner, piId, root);
@@ -536,18 +546,63 @@ async function resolveArchiveTarget(
 	return { kind: "error", response: sessionNotFound(trimmed) };
 }
 
+/** Asks `archiveWorkspace` on each container until one is the session's parent. */
+async function archiveThroughContainers(
+	host: Host<PiRoamPrincipal>,
+	owner: OwnerIdentity,
+	piId: WorkspaceId,
+	workspace: WorkspaceId,
+	archived: boolean,
+	ctx: Context,
+): Promise<{ readonly parent: WorkspaceId; readonly archived: boolean }> {
+	const places = await listContainerPlaces(host, owner, piId, ctx);
+	const ordered = [...places].sort((a, b) => Number(a.parentId !== null) - Number(b.parentId !== null));
+	let missed = false;
+	for (const place of ordered) {
+		try {
+			const result = await setSessionArchived(host, owner, place.id, workspace, archived, ctx);
+			return { parent: place.id, archived: result.archived };
+		} catch (error) {
+			if (
+				isChordError(error) &&
+				(error.message.includes("is not a workspace below") || error.message.includes("nearest live workspace"))
+			) {
+				missed = true;
+				continue;
+			}
+			throw error;
+		}
+	}
+	if (missed) throw new Error("session is not below a place the owner can archive");
+	throw new Error("no place to archive through");
+}
+
 /**
- * Archives or restores `workspace` below `parent`. Never removes.
- * Calls `ThingsStore.setArchived({ parent, workspace, archived })` with no caller, so no Move check.
+ * Archives or restores `workspace` through `parent`. Never removes.
+ * `ThingsStore` cannot be required from a plugin: the plugin's copy is a different object, and
+ * `root.get` refuses it (`not a declared contract`). `archiveWorkspace` on the owner's hold of the
+ * parent is the public write of `setArchived({ parent, workspace, archived })`.
  */
 async function setSessionArchived(
-	store: ArchiveStore,
+	host: Host<PiRoamPrincipal>,
+	owner: OwnerIdentity,
 	parent: WorkspaceId,
 	workspace: WorkspaceId,
 	archived: boolean,
 	ctx: Context,
 ): Promise<{ readonly archived: boolean }> {
-	return store.setArchived({ parent, workspace, archived }, ctx);
+	return host.root(
+		async (ownerRoot) => {
+			const parentPlace = await ownerRoot.get(Workspace, { workspace: parent });
+			const move = withTicks(parentPlace, "move");
+			if (move === undefined) {
+				throw new Error("owner lacks move tick on parent workspace");
+			}
+			return move.archiveWorkspace({ workspace, archived }, ownerRoot);
+		},
+		ctx,
+		{ principal: owner.principal },
+	);
 }
 
 function placeErrorResponse(
@@ -875,15 +930,22 @@ export function registerCtlRoutes(host: FacetHost<PiRoamPrincipal>): void {
 				const things = await root.get(Things, {});
 				const piId = await things.pi({}, root);
 				const owner = await readOwner(root);
-				const store = (await root.get(thingsStoreContract(), {})) as unknown as ArchiveStore;
-				const resolved = await resolveArchiveTarget(input.session, store, runtime.host, owner, piId, root);
+				const resolved = await resolveArchiveTarget(input.session, runtime.host, owner, piId, root);
 				if (resolved.kind === "error") return resolved.response;
 
 				const archived = !input.restore;
-				const result = await setSessionArchived(store, resolved.parent, resolved.id, archived, root);
+				const result =
+					resolved.kind === "try-parents"
+						? await archiveThroughContainers(runtime.host, owner, piId, resolved.id, archived, root)
+						: {
+								parent: resolved.parent,
+								archived: (
+									await setSessionArchived(runtime.host, owner, resolved.parent, resolved.id, archived, root)
+								).archived,
+							};
 				return jsonResponse({
 					session: resolved.id,
-					parent: resolved.parent,
+					parent: result.parent,
 					archived: result.archived,
 				});
 			}, ctx);

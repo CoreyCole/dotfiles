@@ -3,7 +3,11 @@
 ### Added
 
 - Loopback-only local session-control HTTP routes under `/x/box.settle-notify/ctl/` (`GET places`, `POST place`, `POST session`, `POST send`, `GET answer`, `POST stop`, `POST archive`, `GET sessions`) with `public: true` and strict loopback/header gating (`provenance.kind === "local"`, loopback `remoteAddress`, rejecting `Forwarded`, `X-Forwarded-*`, `Tailscale-*`, `Origin`, and `Sec-Fetch-*`).
-- `POST /ctl/archive` and `roamctl archive --session S [--restore]` archive a session workspace (or restore it). Reversible; the route never removes.
+- `POST /ctl/archive` and `roamctl archive --session S [--restore]` archive a session workspace (or restore it), including a session directly under Pi. Reversible; the route never removes.
+
+### Fixed
+
+- Archive no longer loads a second `ThingsStore`. A plugin `require()` of that contract is refused (`not a declared contract`). The route asks `Workspace.archiveWorkspace` on the parent instead.
 - Dependency-free CLI [`bin/roamctl`](bin/roamctl) talking exclusively to `http://127.0.0.1:<PI_ROAM_PORT|8799>`.
 - Server-held `box.settle-notify.sessions-here` Selection for worker-free session listing and `Things.factsOf` idle short-circuit on `POST stop`.
 

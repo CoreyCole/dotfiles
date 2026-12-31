@@ -888,7 +888,44 @@ describe("ctl HTTP routes integration (Roam testServer, mock model only)", () =>
 				},
 			);
 
-			// 9. Archive then restore a session. Unknown sessions are 404; a non-session workspace is refused.
+			// 9. A session directly under Pi (Root) archives and restores. Global "Bot" sessions live here.
+			const rootSessionRes = await rawHttp(server.port, `${basePath}/session`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ place: "/", name: "Bot" }),
+			});
+			assert.equal(rootSessionRes.status, 201, rootSessionRes.text);
+			const rootSession = rootSessionRes.json<{ id: string; place: string }>();
+			assert.equal(rootSession.place, initialPlaces.places[0]?.id);
+
+			const rootArchive = await rawHttp(server.port, `${basePath}/archive`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ session: rootSession.id }),
+			});
+			assert.equal(rootArchive.status, 200, rootArchive.text);
+			const rootArchived = rootArchive.json<{ session: string; parent: string; archived: boolean }>();
+			assert.equal(rootArchived.session, rootSession.id);
+			assert.equal(rootArchived.parent, rootSession.place);
+			assert.equal(rootArchived.archived, true);
+
+			const rootListed = (await rawHttp(server.port, `${basePath}/sessions?place=${encodeURIComponent("/")}`)).json<
+				typeof listedSessions
+			>();
+			assert.equal(
+				rootListed.sessions.some((row) => row.id === rootSession.id),
+				false,
+			);
+
+			const rootRestore = await rawHttp(server.port, `${basePath}/archive`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ session: rootSession.id, restore: true }),
+			});
+			assert.equal(rootRestore.status, 200, rootRestore.text);
+			assert.equal(rootRestore.json<{ archived: boolean }>().archived, false);
+
+			// Archive then restore a session under a project. Unknown sessions are 404; a non-session workspace is refused.
 			const gatedArchive = await rawHttp(server.port, `${basePath}/archive`, {
 				method: "POST",
 				headers: { "content-type": "application/json", Origin: `http://127.0.0.1:${server.port}` },
