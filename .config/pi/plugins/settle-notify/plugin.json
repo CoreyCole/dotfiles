@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "box.settle-notify",
+	"version": "0.3.0",
+	"title": "Settle Notify",
+	"description": "Notifies a lead webhook when a Pi Roam session under a Lead watch settles, waits on a question or approval, or errors.",
+	"icon": "visibility",
+	"default": "off"
+}

@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+// Dependency-free CLI for `box.settle-notify` loopback control routes (`/x/box.settle-notify/ctl/*`).
+// Always talks to http://127.0.0.1:<PI_ROAM_PORT|8799>. Prints JSON as-is; exits 1 on error.
+
+import { readFileSync } from "node:fs";
+import http from "node:http";
+
+const BASE_PATH = "/x/box.settle-notify/ctl";
+
+const USAGE = `Usage:
+  roamctl places
+  roamctl place --name N [--parent P] [--folder F] [--watch] [--watch-label L] [--watch-statuses s1,s2]
+  roamctl session --place P --name N [--model M] [--prompt T | --prompt-file F]
+  roamctl send --session S (--text T | --prompt-file F) [--when-busy followUp|steer]
+  roamctl answer --session S [--entries N] [--limit N]
+  roamctl stop --session S
+  roamctl archive --session S [--restore]
+  roamctl sessions --place P
+
+Environment:
+  PI_ROAM_PORT  Loopback port (default: 8799; always http://127.0.0.1:<port>)`;
+
+function fail(message) {
+	process.stderr.write(`${JSON.stringify({ error: message })}\n`);
+	process.exit(1);
+}
+
+function resolvePort() {
+	const raw = process.env.PI_ROAM_PORT;
+	if (raw === undefined || raw.trim() === "") return 8799;
+	if (!/^\d+$/.test(raw.trim())) fail(`invalid PI_ROAM_PORT: ${raw}`);
+	const port = Number.parseInt(raw.trim(), 10);
+	if (!Number.isSafeInteger(port) || port < 1 || port > 65535) fail(`invalid PI_ROAM_PORT: ${raw}`);
+	return port;
+}
+
+function parseFlags(args, spec) {
+	const values = {};
+	for (let i = 0; i < args.length; i += 1) {
+		const token = args[i];
+		if (token === "--help" || token === "-h") {
+			process.stdout.write(`${USAGE}\n`);
+			process.exit(0);
+		}
+		if (!token.startsWith("--")) {
+			fail(`unexpected argument: ${token}`);
+		}
+		const eq = token.indexOf("=");
+		const flag = eq >= 0 ? token.slice(2, eq) : token.slice(2);
+		const kind = spec[flag];
+		if (kind === undefined) {
+			fail(`unknown option: --${flag}`);
+		}
+		if (kind === "bool") {
+			if (eq >= 0) fail(`option --${flag} does not take a value`);
+			values[flag] = true;
+			continue;
+		}
+		let val;
+		if (eq >= 0) {
+			val = token.slice(eq + 1);
+		} else {
+			if (i + 1 >= args.length) fail(`missing value for --${flag}`);
+			i += 1;
+			val = args[i];
+		}
+		values[flag] = val;
+	}
+	return values;
+}
+
+function readPromptFile(filePath) {
+	try {
+		return readFileSync(filePath, "utf8");
+	} catch (error) {
+		const detail = error instanceof Error ? error.message : String(error);
+		fail(`failed to read file ${filePath}: ${detail}`);
+	}
+}
+
+function parseIntFlag(raw, name) {
+	if (!/^\d+$/.test(raw.trim())) fail(`--${name} must be a positive integer`);
+	return Number.parseInt(raw.trim(), 10);
+}
+
+async function request(method, pathAndQuery, body) {
+	const port = resolvePort();
+	const payload = body === undefined ? undefined : JSON.stringify(body);
+	const headers = {
+		accept: "application/json",
+	};
+	if (payload !== undefined) {
+		headers["content-type"] = "application/json";
+		headers["content-length"] = String(Buffer.byteLength(payload));
+	}
+	const result = await new Promise((resolve, reject) => {
+		const req = http.request(
+			{
+				hostname: "127.0.0.1",
+				port,
+				path: `${BASE_PATH}${pathAndQuery}`,
+				method,
+				headers,
+			},
+			(res) => {
+				const chunks = [];
+				res.on("data", (chunk) => chunks.push(chunk));
+				res.on("end", () => {
+					resolve({
+						status: res.statusCode ?? 0,
+						text: Buffer.concat(chunks).toString("utf8"),
+					});
+				});
+			},
+		);
+		req.on("error", reject);
+		if (payload !== undefined) req.write(payload);
+		req.end();
+	}).catch((error) => {
+		const detail = error instanceof Error ? error.message : String(error);
+		fail(`request failed: ${detail}`);
+	});
+
+	if (result.text.length > 0) {
+		process.stdout.write(result.text.endsWith("\n") ? result.text : `${result.text}\n`);
+	}
+	if (result.status < 200 || result.status >= 300) {
+		process.exit(1);
+	}
+}
+
+async function main() {
+	const argv = process.argv.slice(2);
+	const cmd = argv[0];
+	if (cmd === undefined || cmd === "--help" || cmd === "-h") {
+		process.stdout.write(`${USAGE}\n`);
+		process.exit(cmd === undefined ? 1 : 0);
+	}
+	const rest = argv.slice(1);
+
+	switch (cmd) {
+		case "places": {
+			parseFlags(rest, {});
+			await request("GET", "/places");
+			return;
+		}
+		case "place": {
+			const flags = parseFlags(rest, {
+				name: "str",
+				parent: "str",
+				folder: "str",
+				watch: "bool",
+				"watch-label": "str",
+				"watch-statuses": "str",
+			});
+			if (!flags.name) fail("--name is required");
+			const body = { name: flags.name };
+			if (flags.parent !== undefined) body.parent = flags.parent;
+			if (flags.folder !== undefined) body.folder = flags.folder;
+			if (flags["watch-label"] !== undefined || flags["watch-statuses"] !== undefined) {
+				const watch = {};
+				if (flags["watch-label"] !== undefined) watch.label = flags["watch-label"];
+				if (flags["watch-statuses"] !== undefined) {
+					watch.statuses = flags["watch-statuses"]
+						.split(",")
+						.map((s) => s.trim())
+						.filter((s) => s.length > 0);
+				}
+				body.watch = watch;
+			} else if (flags.watch) {
+				body.watch = true;
+			}
+			await request("POST", "/place", body);
+			return;
+		}
+		case "session": {
+			const flags = parseFlags(rest, {
+				place: "str",
+				name: "str",
+				model: "str",
+				prompt: "str",
+				"prompt-file": "str",
+			});
+			if (!flags.place) fail("--place is required");
+			if (!flags.name) fail("--name is required");
+			if (flags.prompt !== undefined && flags["prompt-file"] !== undefined) {
+				fail("pass only one of --prompt or --prompt-file");
+			}
+			const body = { place: flags.place, name: flags.name };
+			if (flags.model !== undefined) body.model = flags.model;
+			if (flags.prompt !== undefined) body.prompt = flags.prompt;
+			if (flags["prompt-file"] !== undefined) body.prompt = readPromptFile(flags["prompt-file"]);
+			await request("POST", "/session", body);
+			return;
+		}
+		case "send": {
+			const flags = parseFlags(rest, {
+				session: "str",
+				text: "str",
+				"prompt-file": "str",
+				"when-busy": "str",
+			});
+			if (!flags.session) fail("--session is required");
+			if (flags.text !== undefined && flags["prompt-file"] !== undefined) {
+				fail("pass only one of --text or --prompt-file");
+			}
+			if (flags.text === undefined && flags["prompt-file"] === undefined) {
+				fail("one of --text or --prompt-file is required");
+			}
+			const body = {
+				session: flags.session,
+				text: flags.text !== undefined ? flags.text : readPromptFile(flags["prompt-file"]),
+			};
+			if (flags["when-busy"] !== undefined) body.whenBusy = flags["when-busy"];
+			await request("POST", "/send", body);
+			return;
+		}
+		case "answer": {
+			const flags = parseFlags(rest, {
+				session: "str",
+				entries: "str",
+				limit: "str",
+			});
+			if (!flags.session) fail("--session is required");
+			const params = new URLSearchParams({ session: flags.session });
+			if (flags.entries !== undefined) params.set("entries", String(parseIntFlag(flags.entries, "entries")));
+			if (flags.limit !== undefined) params.set("limit", String(parseIntFlag(flags.limit, "limit")));
+			await request("GET", `/answer?${params.toString()}`);
+			return;
+		}
+		case "stop": {
+			const flags = parseFlags(rest, { session: "str" });
+			if (!flags.session) fail("--session is required");
+			await request("POST", "/stop", { session: flags.session });
+			return;
+		}
+		case "archive": {
+			const flags = parseFlags(rest, { session: "str", restore: "bool" });
+			if (!flags.session) fail("--session is required");
+			const body = { session: flags.session };
+			if (flags.restore) body.restore = true;
+			await request("POST", "/archive", body);
+			return;
+		}
+		case "sessions": {
+			const flags = parseFlags(rest, { place: "str" });
+			if (!flags.place) fail("--place is required");
+			const params = new URLSearchParams({ place: flags.place });
+			await request("GET", `/sessions?${params.toString()}`);
+			return;
+		}
+		default:
+			fail(`unknown command: ${cmd}`);
+	}
+}
+
+await main();
